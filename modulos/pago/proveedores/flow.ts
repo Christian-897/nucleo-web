@@ -65,6 +65,8 @@ export async function crearCobroFlow(
     urlConfirmation: datos.urlConfirmacion,
     urlReturn: datos.urlRetorno,
   };
+  // Medio de pago directo (ej. transferencia): va dentro de lo firmado.
+  if (datos.medioFlow) params.paymentMethod = String(datos.medioFlow);
   const s = await firmarFlow(params, cred.secretKey);
   const res = await fetchConTimeout(`${baseUrlFlow(cred.sandbox)}/payment/create`, {
     method: "POST",

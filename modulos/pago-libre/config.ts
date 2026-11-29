@@ -34,6 +34,23 @@ export interface ConfigPagoLibre {
   retencionDias?: number;
   /** Tope de intentos por IP (además del de `pago`). Por defecto 5 cada 10 minutos. */
   rateLimit?: { max: number; ventanaSeg: number };
+  /**
+   * Medio «Transferencia» (v0.50.3): un pago por transferencia bancaria que
+   * cobra Flow (Khipu o Etpay, según lo activado en la cuenta). Exige "flow"
+   * en `proveedores`. Con `medioFlow` (el identificador que Flow muestra en
+   * Medios de pago) el pagador va directo a ese medio; sin él, Flow le muestra
+   * su página para elegir. En los correos y el panel se ve «Transferencia (Flow)».
+   */
+  transferencia?: { medioFlow?: number };
+}
+
+/** Medio elegido dentro de un proveedor. Hoy solo existe la transferencia por Flow. */
+export type MedioPagoLibre = "transferencia";
+
+/** Nombre del medio para correos y panel: «Flow», «Mercado Pago» o «Transferencia (Flow)». */
+export function nombreMedio(p: { proveedor: string; medio?: string }): string {
+  if (p.medio === "transferencia") return "Transferencia (Flow)";
+  return p.proveedor === "flow" ? "Flow" : p.proveedor === "mercadopago" ? "Mercado Pago" : p.proveedor;
 }
 
 export interface EnvPagoLibre extends EnvPago {

@@ -119,6 +119,11 @@ function elegirProveedor(
   return null;
 }
 
+/** Un `paymentMethod` de Flow es un entero positivo chico; cualquier otra cosa se ignora. */
+export function medioFlowValido(medio: unknown): number | undefined {
+  return typeof medio === "number" && Number.isInteger(medio) && medio > 0 && medio < 10000 ? medio : undefined;
+}
+
 async function crearCobro(
   proveedor: Proveedor,
   env: EnvPago,
@@ -230,6 +235,7 @@ export async function iniciarPago(
         origin,
         proveedor === "flow" ? rutas.retornoFlow : `${rutas.retorno}?proveedor=${proveedor}`
       ),
+      medioFlow: proveedor === "flow" ? medioFlowValido(pedido.medioFlow) : undefined,
     });
     registro.idProveedor = cobro.idProveedor;
     await guardarRegistro(env, registro, config);

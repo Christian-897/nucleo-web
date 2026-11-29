@@ -86,7 +86,7 @@ En el sitio: `"nucleo-web": "file:./nucleo"` y `"zod"` en `dependencies`. Ver
 - **cotizacion** — formulario de presupuesto o de contacto; con `correoOpcional` basta un correo o un teléfono, y el panel ofrece «Responder por WhatsApp» (v0.50.2). (listo)
 - **carrito** — carrito de compra con validación de precio/stock en servidor. (listo)
 - **pago** — cobro con Flow y Mercado Pago, verificación de monto, firma de webhooks e idempotencia. (listo)
-- **pago-libre** — la persona escribe el monto acordado (anticipo, saldo o extra) y paga con Flow o Mercado Pago, en cuotas si quiere; Turnstile, mínimo y máximo, aviso por correo y **Resumen → Pagos recibidos** en el panel. Para servicios que se cotizan caso a caso. (v0.49)
+- **pago-libre** — la persona escribe el monto acordado (anticipo, saldo o extra) y paga con Flow o Mercado Pago, en cuotas si quiere, o por transferencia vía Flow (Khipu/Etpay, v0.50.3); Turnstile, mínimo y máximo, aviso por correo y **Resumen → Pagos recibidos** en el panel. Para servicios que se cotizan caso a caso. (v0.49)
 - **catalogo** — productos desde JSON con validación y stock real en KV; nombre, nombre corto y foto de las categorías editables desde el panel. (listo)
 - **compra** — tienda completa: carrito + pago + datos del comprador + correos, en un llamado. (listo)
 - **construccion** — aviso de "sitio en construcción" con vista previa para el dueño, encendido por variable. (listo)

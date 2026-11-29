@@ -64,6 +64,35 @@ const r = await pagarLibre({ proveedor: "flow", nombre, email, concepto: "antici
 // Si no: r.message y r.fieldErrors (por campo: nombre, email, concepto, monto, detalle, aceptaTerminos).
 ```
 
+### Transferencia por Flow (v0.50.3)
+
+Para ofrecer «Transferencia» como tercera opción (Khipu o Etpay, cobrada por
+Flow, con la misma confirmación por webhook que una tarjeta):
+
+```ts
+export const configPagoLibre: ConfigPagoLibre = {
+  nombreSitio: "Novalis",
+  proveedores: ["flow", "mercadopago"], // "flow" es obligatorio
+  transferencia: {},                      // Flow muestra su página para elegir
+  // transferencia: { medioFlow: 22 },    // directo a ese medio (ver abajo)
+};
+```
+
+En el formulario, la opción vale `"transferencia"` y se traduce con `opcionDePago`:
+
+```ts
+import { pagarLibre, opcionDePago } from "nucleo-web/pago-libre/cliente";
+await pagarLibre({ ...opcionDePago(fd.get("proveedor")), nombre, email, … });
+```
+
+- `medioFlow` es el identificador del medio en **Flow → Medios de pago** de la
+  cuenta del negocio (cambia por cuenta: no inventarlo). Con él, el pagador va
+  directo a ese medio; sin él, Flow muestra todos los activados.
+- El medio tiene que estar **activado en Flow** (Medios de pago → Editar datos).
+- En los correos y en **Pagos recibidos** se ve «Transferencia (Flow)».
+- Si el sitio no configura `transferencia`, un pedido con `medio: "transferencia"`
+  se cobra como Flow normal.
+
 La página `/pago/retorno` es la misma del módulo `pago` (llama a
 `/api/pago/estado`). Lo que confirma el pago es el **webhook**, no esa página.
 

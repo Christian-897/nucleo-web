@@ -21,7 +21,21 @@ export interface DatosPagoLibreCliente {
   detalle?: string;
   aceptaTerminos: boolean;
   turnstileToken: string;
+  /** «transferencia» = transferencia bancaria cobrada por Flow (el sitio la activa con `transferencia`). */
+  medio?: "transferencia";
   [k: string]: unknown;
+}
+
+/**
+ * Traduce la opción elegida en el formulario a proveedor + medio:
+ * "flow" | "mercadopago" | "transferencia" (esta última va por Flow).
+ *
+ *   const r = await pagarLibre({ ...opcionDePago(fd.get("proveedor")), nombre, email, … });
+ */
+export function opcionDePago(valor: unknown): { proveedor: Proveedor; medio?: "transferencia" } {
+  if (valor === "mercadopago") return { proveedor: "mercadopago" };
+  if (valor === "transferencia") return { proveedor: "flow", medio: "transferencia" };
+  return { proveedor: "flow" };
 }
 
 export function pagarLibre(datos: DatosPagoLibreCliente, opciones: { endpoint?: string } = {}): Promise<ResultadoIniciarPago> {

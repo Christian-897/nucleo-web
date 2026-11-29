@@ -2375,7 +2375,7 @@ async function cargarResumen() {
 
 // ─── pagos de monto libre (v0.49) ───
 
-interface PagoRecibido { orden: string; fecha: string; nombre: string; email: string; concepto: string; detalle: string; monto: number; proveedor: string }
+interface PagoRecibido { orden: string; fecha: string; nombre: string; email: string; concepto: string; detalle: string; monto: number; proveedor: string; medio?: string }
 const NOMBRE_PROVEEDOR: Record<string, string> = { flow: "Flow", mercadopago: "Mercado Pago" };
 
 async function cargarPagos() {
@@ -2393,7 +2393,7 @@ async function cargarPagos() {
       li.append(
         crear("strong", "", `${formatearPrecio(p.monto)} · ${p.nombre}`),
         crear("div", "pa-fila__datos", `${p.concepto}${p.detalle ? ` — ${p.detalle}` : ""}`),
-        crear("div", "pa-fila__datos pa-tenue", `${diaHora(p.fecha)} · ${NOMBRE_PROVEEDOR[p.proveedor] ?? p.proveedor} · ${p.email} · orden ${p.orden}`)
+        crear("div", "pa-fila__datos pa-tenue", `${diaHora(p.fecha)} · ${p.medio === "transferencia" ? "Transferencia (Flow)" : NOMBRE_PROVEEDOR[p.proveedor] ?? p.proveedor} · ${p.email} · orden ${p.orden}`)
       );
       return li;
     })

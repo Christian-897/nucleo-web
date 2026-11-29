@@ -1,9 +1,8 @@
 import { escapeHtml } from "../../core/validar";
-import type { ConfigPagoLibre } from "./config";
+import { nombreMedio, type ConfigPagoLibre } from "./config";
 import { formatearMonto } from "./monto";
 import type { PagoLibreRegistrado } from "./servidor";
 
-const PROVEEDOR: Record<string, string> = { flow: "Flow", mercadopago: "Mercado Pago" };
 
 function marco(config: ConfigPagoLibre, titulo: string, filas: [string, string][], pie: string): string {
   const c = { acento: "#111111", fondo: "#F7F6F4", tinta: "#111111", ...config.coloresCorreo };
@@ -35,10 +34,10 @@ export function correoNegocio(config: ConfigPagoLibre, p: PagoLibreRegistrado, o
         ["Correo", p.email],
         ["Concepto", p.conceptoLabel],
         ["Detalle", p.detalle],
-        ["Medio", PROVEEDOR[p.proveedor] ?? p.proveedor],
+        ["Medio", nombreMedio(p)],
         ["Orden", p.orden],
       ],
-      `El pago ya está confirmado por ${escapeHtml(PROVEEDOR[p.proveedor] ?? p.proveedor)}. También lo ves en <a href="${panel}">el panel</a>.`
+      `El pago ya está confirmado por ${escapeHtml(nombreMedio(p))}. También lo ves en <a href="${panel}">el panel</a>.`
     ),
   };
 }
@@ -53,7 +52,7 @@ export function correoPagador(config: ConfigPagoLibre, p: PagoLibreRegistrado) {
         ["Monto", formatearMonto(p.monto)],
         ["Concepto", p.conceptoLabel],
         ["Detalle", p.detalle],
-        ["Medio", PROVEEDOR[p.proveedor] ?? p.proveedor],
+        ["Medio", nombreMedio(p)],
         ["N.º de orden", p.orden],
       ],
       "Guarda este correo como comprobante. Si tienes dudas, responde este mensaje."

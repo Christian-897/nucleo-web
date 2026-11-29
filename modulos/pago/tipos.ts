@@ -40,6 +40,8 @@ export interface DatosCobro {
   email: string;
   urlConfirmacion: string;
   urlRetorno: string;
+  /** Solo Flow: `paymentMethod` (medio de pago directo). Ver `PedidoPago.medioFlow`. */
+  medioFlow?: number;
 }
 
 export interface CobroCreado {

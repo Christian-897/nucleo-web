@@ -17,7 +17,7 @@ import { enviarCorreo, sendNotificationEmail } from "../../core/correo";
 import { HONEYPOT_FIELD } from "../../core/validar";
 import type { ConfigPago, PedidoGuardado } from "../pago/config";
 import { ErrorPedido, type Proveedor } from "../pago/tipos";
-import { conceptosDe, type ConfigPagoLibre, type EnvPagoLibre } from "./config";
+import { conceptosDe, type ConfigPagoLibre, type EnvPagoLibre, type MedioPagoLibre } from "./config";
 import { validarPagoLibre } from "./esquema";
 import { correoNegocio, correoPagador } from "./plantilla-correo";
 
@@ -32,6 +32,8 @@ export interface PagoLibreRegistrado {
   detalle: string;
   monto: number;
   proveedor: Proveedor;
+  /** «transferencia» si se pagó por transferencia a través de Flow (v0.50.3). */
+  medio?: MedioPagoLibre;
 }
 
 interface MetadataPagoLibre {
@@ -41,6 +43,7 @@ interface MetadataPagoLibre {
   conceptoLabel: string;
   detalle: string;
   origen: string;
+  medio?: MedioPagoLibre;
   [k: string]: unknown;
 }
 
@@ -78,6 +81,8 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
         throw new ErrorPedido("No pudimos comprobar que no eres un robot. Espera unos segundos y vuelve a intentarlo.");
       }
       const d = v.datos;
+      // Transferencia: solo si el sitio la ofrece y el pago va por Flow. Si no, se ignora.
+      const transferencia = cuerpo.medio === "transferencia" && cuerpo.proveedor === "flow" && Boolean(config.transferencia);
       const conceptoLabel = conceptos.find((c) => c.id === d.concepto)?.label ?? d.concepto;
       const metadata: MetadataPagoLibre = {
         tipo: "pago-libre",
@@ -86,12 +91,14 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
         conceptoLabel,
         detalle: d.detalle,
         origen: new URL(request.url).origin,
+        ...(transferencia ? { medio: "transferencia" as const } : {}),
       };
       return {
         descripcion: `${conceptoLabel} — ${config.nombreSitio}`,
         monto: d.monto,
         email: d.email,
         metadata,
+        ...(transferencia && config.transferencia?.medioFlow ? { medioFlow: config.transferencia.medioFlow } : {}),
       };
     },
     async onConfirmado(confirmacion, env) {
@@ -115,6 +122,7 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
         detalle: meta.detalle,
         monto: confirmacion.monto,
         proveedor: confirmacion.proveedor,
+        ...(meta.medio === "transferencia" ? { medio: "transferencia" as const } : {}),
       };
       const ttl = retencionDias * 86400;
       // Si KV falla, se lanza el error: `pago` responde 500 y el proveedor reintenta.

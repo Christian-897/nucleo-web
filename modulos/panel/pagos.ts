@@ -28,6 +28,7 @@ export function crearGestionPagos() {
         detalle: p.detalle,
         monto: p.monto,
         proveedor: p.proveedor,
+        medio: p.medio,
       })),
     });
   }

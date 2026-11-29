@@ -26,6 +26,13 @@ export interface PedidoPago {
   email: string;
   /** Datos extra que vuelven en `onConfirmado` (ej. las líneas del carrito). */
   metadata?: Record<string, unknown>;
+  /**
+   * Solo Flow: identificador del medio de pago (`paymentMethod`). Con él, el
+   * pagador va directo a ese medio (por ejemplo, la transferencia por Khipu)
+   * en vez de ver la página de Flow para elegir. Cada comercio ve sus
+   * identificadores en Flow → Medios de pago. Sin él, Flow muestra todos.
+   */
+  medioFlow?: number;
 }
 
 /** Registro que el módulo guarda en KV para verificar la confirmación. */

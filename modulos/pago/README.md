@@ -51,6 +51,7 @@ const config: ConfigPago = {
       monto: carrito.total,                 // ← del servidor, siempre
       email: String(cuerpo.email ?? ""),
       metadata: { lineas: carrito.lineas }, // vuelve en onConfirmado
+      // medioFlow: 22, // opcional, solo Flow: paymentMethod (medio directo, v0.50.3)
     };
   },
 

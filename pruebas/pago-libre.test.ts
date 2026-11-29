@@ -12,11 +12,14 @@ import {
   formatearMonto,
   leerMonto,
   listarPagosLibres,
+  nombreMedio,
   validarPagoLibre,
   type ConfigPagoLibre,
   type EnvPagoLibre,
 } from "../modulos/pago-libre/index";
 import { crearPanel } from "../modulos/panel/endpoint";
+import { opcionDePago } from "../modulos/pago-libre/cliente";
+import { firmarFlow } from "../modulos/pago/proveedores/flow";
 
 let pasaron = 0;
 async function prueba(nombre: string, fn: () => Promise<void> | void) {
@@ -251,6 +254,74 @@ await prueba("panel: /api/admin/pagos exige sesión, y sin `pagos: true` no exis
   const pedirPanel = (p: typeof con) => p.pagos.onRequestGet({ request: new Request(`${ORIGEN}/api/admin/pagos`), env } as never);
   assert.equal((await pedirPanel(con)).status, 401);
   assert.equal((await pedirPanel(sin)).status, 404);
+});
+
+console.log("Transferencia por Flow (v0.50.3):");
+
+const pagoTransf = crearEndpointsPagoLibre({ ...config, transferencia: { medioFlow: 22 } });
+const pagoTransfSinMedio = crearEndpointsPagoLibre({ ...config, transferencia: {} });
+function pedirCon(ep: typeof pago, cuerpo: Record<string, unknown>) {
+  ip++;
+  return ep.iniciar.onRequestPost({
+    request: new Request(`${ORIGEN}/api/pago/iniciar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: ORIGEN, "CF-Connecting-IP": `10.1.0.${ip}` },
+      body: JSON.stringify(cuerpo),
+    }),
+    env,
+  });
+}
+
+await prueba("opcionDePago: transferencia va por Flow con su medio", () => {
+  assert.deepEqual(opcionDePago("transferencia"), { proveedor: "flow", medio: "transferencia" });
+  assert.deepEqual(opcionDePago("mercadopago"), { proveedor: "mercadopago" });
+  assert.deepEqual(opcionDePago("flow"), { proveedor: "flow" });
+  assert.deepEqual(opcionDePago("cualquier-cosa"), { proveedor: "flow" });
+});
+
+await prueba("con medioFlow, a Flow va paymentMethod (y queda firmado)", async () => {
+  const r = await pedirCon(pagoTransf, { ...base, medio: "transferencia" });
+  assert.equal(r.status, 200);
+  const enviado = Object.fromEntries(ultimoCobroFlow!.entries());
+  assert.equal(enviado.paymentMethod, "22");
+  const { s, ...firmados } = enviado;
+  assert.equal(s, await firmarFlow(firmados, "SECRETO"), "la firma incluye paymentMethod");
+});
+
+await prueba("sin medioFlow, la transferencia no fuerza medio: Flow muestra su página", async () => {
+  const r = await pedirCon(pagoTransfSinMedio, { ...base, medio: "transferencia" });
+  assert.equal(r.status, 200);
+  assert.equal(ultimoCobroFlow!.get("paymentMethod"), null);
+});
+
+await prueba("un pago normal por Flow nunca lleva paymentMethod", async () => {
+  await pedirCon(pagoTransf, base);
+  assert.equal(ultimoCobroFlow!.get("paymentMethod"), null);
+});
+
+await prueba("si el sitio no ofrece transferencia, el pedido de transferencia se ignora", async () => {
+  await pedirCon(pago, { ...base, medio: "transferencia" });
+  assert.equal(ultimoCobroFlow!.get("paymentMethod"), null);
+});
+
+await prueba("confirmada: el panel y los correos dicen «Transferencia (Flow)»", async () => {
+  correos.length = 0;
+  const r = await pedirCon(pagoTransf, { ...base, medio: "transferencia", monto: "45.000" });
+  const { orden } = (await r.json()) as { orden: string };
+  const token = `FTOK${tokenFlow}`;
+  pagosFlow[token] = { status: 2, commerceOrder: orden, amount: 45000, currency: "CLP" };
+  const aviso = await pagoTransf.webhookFlow.onRequestPost({
+    request: new Request(`${ORIGEN}/api/pago/webhook-flow`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `token=${token}` }),
+    env,
+  });
+  assert.equal(aviso.status, 200);
+  const p = (await listarPagosLibres(env)).pagos.find((x) => x.orden === orden)!;
+  assert.equal(p.medio, "transferencia");
+  assert.equal(nombreMedio(p), "Transferencia (Flow)");
+  assert.equal(correos.length, 2);
+  for (const c of correos) assert.match(c.html, /Transferencia \(Flow\)/);
+  assert.equal(nombreMedio({ proveedor: "flow" }), "Flow");
+  assert.equal(nombreMedio({ proveedor: "mercadopago" }), "Mercado Pago");
 });
 
 console.log(`\n${pasaron} pruebas pasaron.`);
