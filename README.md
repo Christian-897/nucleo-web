@@ -83,7 +83,7 @@ En el sitio: `"nucleo-web": "file:./nucleo"` y `"zod"` en `dependencies`. Ver
 
 ## Módulos
 
-- **cotizacion** — formulario de presupuesto. (listo)
+- **cotizacion** — formulario de presupuesto o de contacto; con `correoOpcional` basta un correo o un teléfono, y el panel ofrece «Responder por WhatsApp» (v0.50.2). (listo)
 - **carrito** — carrito de compra con validación de precio/stock en servidor. (listo)
 - **pago** — cobro con Flow y Mercado Pago, verificación de monto, firma de webhooks e idempotencia. (listo)
 - **pago-libre** — la persona escribe el monto acordado (anticipo, saldo o extra) y paga con Flow o Mercado Pago, en cuotas si quiere; Turnstile, mínimo y máximo, aviso por correo y **Resumen → Pagos recibidos** en el panel. Para servicios que se cotizan caso a caso. (v0.49)

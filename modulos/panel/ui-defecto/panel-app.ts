@@ -2877,15 +2877,24 @@ async function cargarMensajes(solo = false) {
       if (m.sinCorreo) izquierda.append(document.createTextNode(" "), crear("span", "pa-etiqueta pa-etiqueta--alerta", "No llegó por correo"));
       cabeza.append(izquierda, crear("span", "pa-tenue pa-chico", fecha(m.fecha)));
       const contacto = crear("p", "pa-pedido__dato");
-      const correo = crear("a", "", m.email);
-      correo.href = `mailto:${m.email}`;
-      contacto.append(correo);
+      if (m.email) {
+        const correo = crear("a", "", m.email);
+        correo.href = `mailto:${m.email}`;
+        contacto.append(correo);
+      } else contacto.append(crear("span", "pa-tenue", "Sin correo"));
       if (m.telefono) contacto.append(document.createTextNode(` · ${m.telefono}`));
       li.append(cabeza, contacto, crear("p", "pa-mensaje__texto", m.texto));
 
       const botones = crear("div", "pa-mensaje__botones");
-      const responder = crear("a", "pa-boton pa-boton--chico", "Responder por correo");
-      responder.href = `mailto:${m.email}?subject=${encodeURIComponent("Re: tu mensaje")}`;
+      // Sin correo (formulario de Contacto), se responde por WhatsApp al teléfono que dejó.
+      const digitos = String(m.telefono || "").replace(/\D/g, "");
+      const responder = m.email
+        ? crear("a", "pa-boton pa-boton--chico", "Responder por correo")
+        : crear("a", "pa-boton pa-boton--chico", "Responder por WhatsApp");
+      responder.href = m.email
+        ? `mailto:${m.email}?subject=${encodeURIComponent("Re: tu mensaje")}`
+        : `https://wa.me/${digitos.length === 9 ? "56" + digitos : digitos}`;
+      if (!m.email) { responder.target = "_blank"; responder.rel = "noopener"; }
       const marcar = crear("button", "pa-boton pa-boton--suave pa-boton--chico", m.atendido ? "Volver a pendiente" : "Marcar como respondido");
       marcar.type = "button";
       marcar.addEventListener("click", async () => {

@@ -102,7 +102,7 @@ export async function procesarCotizacion(
         : raw.descripcion,
   };
 
-  const esquema = crearEsquemaCotizacion(config.categorias);
+  const esquema = crearEsquemaCotizacion(config.categorias, { correoOpcional: config.correoOpcional });
   const parsed = esquema.safeParse(normalized);
   if (!parsed.success) {
     return jsonResponse(400, {
@@ -143,7 +143,8 @@ export async function procesarCotizacion(
     });
   }
 
-  const { nombre, email, telefono, categoria, descripcion } = parsed.data;
+  const { nombre, telefono, categoria, descripcion } = parsed.data;
+  const email = parsed.data.email || "";
   const datos = { nombre, email, telefono, categoria, descripcion };
   const nombres = nombresCategoria(config);
 
@@ -169,7 +170,7 @@ export async function procesarCotizacion(
       }),
       html,
       // Al responder el correo, la respuesta le llega al visitante.
-      replyTo: email,
+      replyTo: email || undefined,
       remitentePorDefecto: `${config.nombreSitio} <onboarding@resend.dev>`,
     });
   } catch (error) {

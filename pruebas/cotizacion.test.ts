@@ -126,4 +126,48 @@ prueba("modo contacto: el correo habla de mensaje, no de presupuesto", () => {
   assert.match(cuerpoSolicitud(datos, { nombreSitio: "Sasha", urlPanel: "https://x.cl/admin/", nombresCategoria }), /Nueva solicitud de presupuesto/);
 });
 
+console.log("Correo opcional (correoOpcional: true):");
+
+const esquemaOpcional = crearEsquemaCotizacion(categorias, { correoOpcional: true });
+const base = { nombre: "Ana", categoria: "cocinas", descripcion: "Hola, quería consultar algo.", aceptaPolitica: true, turnstileToken: "t" };
+
+prueba("sin la opción, el correo sigue siendo obligatorio", () => {
+  const r = esquema.safeParse({ ...base, email: "", telefono: "+56 9 1234 5678" });
+  assert.equal(r.success, false);
+});
+
+prueba("acepta solo teléfono, con el correo vacío o ausente", () => {
+  assert.equal(esquemaOpcional.safeParse({ ...base, email: "", telefono: "+56 9 1234 5678" }).success, true);
+  assert.equal(esquemaOpcional.safeParse({ ...base, telefono: "912345678" }).success, true);
+});
+
+prueba("acepta solo correo", () => {
+  assert.equal(esquemaOpcional.safeParse({ ...base, email: "ana@correo.cl" }).success, true);
+});
+
+prueba("sin correo ni teléfono, pide alguno de los dos en el campo correo", () => {
+  const r = esquemaOpcional.safeParse({ ...base, email: "", telefono: "" });
+  assert.equal(r.success, false);
+  if (!r.success) assert.match(String(r.error.flatten().fieldErrors.email), /correo o un teléfono/);
+});
+
+prueba("un correo escrito igual debe ser válido", () => {
+  assert.equal(esquemaOpcional.safeParse({ ...base, email: "no-es-correo", telefono: "912345678" }).success, false);
+});
+
+prueba("correo del aviso sin correo: dice «No indicó» y no trae botón mailto", () => {
+  const html = cuerpoSolicitud({ nombre: "Ana", email: "", telefono: "912345678", categoria: "cocinas", descripcion: "Hola, quería consultar algo." },
+    { nombreSitio: "Novalis", urlPanel: "https://x.cl/admin/", nombresCategoria, modo: "contacto" });
+  assert.doesNotMatch(html, /mailto:/);
+  assert.doesNotMatch(html, /Responder por correo/);
+  assert.match(html, /No indicó/);
+});
+
+prueba("con correo, el aviso mantiene el botón y escapa la dirección", () => {
+  const html = cuerpoSolicitud({ nombre: "Ana", email: "ana@correo.cl", categoria: "cocinas", descripcion: "Hola, quería consultar algo." },
+    { nombreSitio: "Novalis", urlPanel: "https://x.cl/admin/", nombresCategoria });
+  assert.match(html, /mailto:ana@correo\.cl/);
+  assert.match(html, /Responder por correo/);
+});
+
 console.log(`\n${pasaron} pruebas pasaron.`);

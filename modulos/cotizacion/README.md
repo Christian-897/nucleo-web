@@ -58,6 +58,26 @@ export const configContacto: ConfigCotizacion = {
   apretar Responder, la respuesta le llega directo a esa persona.
 - Panel: `crearPanel({ ..., mensajes: configContacto })` + `functions/api/admin/mensajes.ts`
   (`panel.mensajes`) + `<PanelAdmin mensajes>` → pestaña **Mensajes**.
+
+### Correo opcional (v0.50.2)
+
+Para un formulario corto donde basta con un correo **o** un teléfono:
+
+```ts
+export const configContacto: ConfigCotizacion = {
+  ...configCotizacion,
+  modo: "contacto",
+  correoOpcional: true,
+};
+```
+
+- El correo puede venir vacío; si viene escrito, igual tiene que ser válido.
+- Sin correo ni teléfono se rechaza con «Deja un correo o un teléfono para
+  poder responderte.» (en el campo `email`).
+- El aviso dice «No indicó» en el correo, sin botón ni Reply-To.
+- En **Mensajes** del panel se ve «Sin correo» y el botón cambia a
+  **Responder por WhatsApp** (un número de 9 dígitos se completa con 56).
+- Sin la opción, todo sigue igual que antes: el correo es obligatorio.
 - Cada mensaje gasta un correo del cupo diario de Resend. Si el aviso no
   sale, el mensaje igual queda en el panel (marcado "No llegó por correo").
 

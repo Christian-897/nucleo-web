@@ -168,13 +168,11 @@ export function cuerpoSolicitud(
                 )
               : ""
           }
-          ${boton(
-            "mailto:" + datos.email,
-            "Responder por correo",
-            "#FFFFFF",
-            C.acento,
-            C.borde
-          )}
+          ${
+            datos.email
+              ? boton("mailto:" + datos.email, "Responder por correo", "#FFFFFF", C.acento, C.borde)
+              : ""
+          }
         </td></tr>
 
         <tr><td style="padding:22px 26px 0 26px;">
@@ -182,7 +180,9 @@ export function cuerpoSolicitud(
             ${fila("Teléfono", telefono)}
             ${fila(
               "Correo",
-              `<a href="mailto:${datos.email}" style="color:${C.acento};">${email}</a>`
+              datos.email
+                ? `<a href="mailto:${email}" style="color:${C.acento};">${email}</a>`
+                : "No indicó"
             )}
             ${fila(t.etiqueta, categoria)}
           </table>

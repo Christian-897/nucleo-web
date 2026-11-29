@@ -46,6 +46,8 @@ export interface ConfigCotizacion {
   nombreSitio: string;
   /** Cómo se presenta el correo de aviso. Por defecto "presupuesto". */
   modo?: ModoCotizacion;
+  /** Si es true, el correo es opcional (pero se exige correo o teléfono). Por defecto false. */
+  correoOpcional?: boolean;
   /** Categorías del rubro. De aquí salen las opciones válidas y sus nombres. */
   categorias: CategoriaCotizacion[];
   /** Ruta del panel donde se ven las solicitudes. Por defecto "/admin/". */
