@@ -11,6 +11,7 @@ import {
   crearEndpointsPagoLibre,
   formatearMonto,
   leerMonto,
+  crearConfigPagoLibre,
   listarPagosLibres,
   nombreMedio,
   validarPagoLibre,
@@ -322,6 +323,11 @@ await prueba("confirmada: el panel y los correos dicen «Transferencia (Flow)»"
   for (const c of correos) assert.match(c.html, /Transferencia \(Flow\)/);
   assert.equal(nombreMedio({ proveedor: "flow" }), "Flow");
   assert.equal(nombreMedio({ proveedor: "mercadopago" }), "Mercado Pago");
+});
+
+await prueba("nombre en el estado de cuenta: por defecto, el nombre del sitio (v0.50.4)", () => {
+  assert.equal(crearConfigPagoLibre(config).descriptorTarjeta, config.nombreSitio);
+  assert.equal(crearConfigPagoLibre({ ...config, descriptorTarjeta: "OTRO" }).descriptorTarjeta, "OTRO");
 });
 
 console.log(`\n${pasaron} pruebas pasaron.`);

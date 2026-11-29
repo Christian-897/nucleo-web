@@ -6,6 +6,7 @@
  *   if (!r.ok) mostrar(r.message, r.fieldErrors);   // si sale bien, el navegador ya se fue a Flow / Mercado Pago
  */
 import { irAPagar, type ResultadoIniciarPago } from "../pago/cliente";
+export { pagoEnCelular, consultarEstadoOrden, type OpcionesPagoEnCelular } from "../pago/cliente";
 import type { Proveedor } from "../pago/tipos";
 
 export { leerMonto, formatearMonto } from "./monto";
@@ -38,6 +39,10 @@ export function opcionDePago(valor: unknown): { proveedor: Proveedor; medio?: "t
   return { proveedor: "flow" };
 }
 
-export function pagarLibre(datos: DatosPagoLibreCliente, opciones: { endpoint?: string } = {}): Promise<ResultadoIniciarPago> {
+/**
+ * Con `redirigir: false` no se va a Flow / Mercado Pago: devuelve `url` y `orden`
+ * para mostrar el cobro como QR con `pagoEnCelular` (v0.50.5).
+ */
+export function pagarLibre(datos: DatosPagoLibreCliente, opciones: { endpoint?: string; redirigir?: boolean } = {}): Promise<ResultadoIniciarPago> {
   return irAPagar(datos, opciones);
 }

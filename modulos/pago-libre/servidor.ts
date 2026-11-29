@@ -58,6 +58,7 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
   return {
     proveedores: config.proveedores,
     retencionDias,
+    descriptorTarjeta: config.descriptorTarjeta ?? config.nombreSitio,
     async prepararPedido(cuerpo, env, request) {
       const e = env as EnvPagoLibre;
       // Campo trampa: un bot lo llena. Se rechaza con un mensaje neutro.

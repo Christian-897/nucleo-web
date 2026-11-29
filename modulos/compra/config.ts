@@ -27,6 +27,11 @@ export interface ConfigCompra {
   mensajeDigital?: string;
   remitentePorDefecto?: string;
   coloresCorreo?: { acento?: string; fondo?: string };
+  /**
+   * Nombre en el estado de cuenta de la tarjeta, solo Mercado Pago (v0.50.4).
+   * Por defecto, `nombreSitio`. Se limpia y recorta a 13 caracteres.
+   */
+  descriptorTarjeta?: string;
   /** Días que se guardan los datos del pedido en KV. Por defecto 90. */
   retencionDias?: number;
   /** Zona horaria para agrupar las ventas por día en las métricas. Por defecto America/Santiago. */

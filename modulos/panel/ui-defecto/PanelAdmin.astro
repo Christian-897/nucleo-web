@@ -1237,6 +1237,9 @@ const graficos = coloresGraficos.filter((x) => COLOR.test(x)).slice(0, 5).join("
   .pa-mensaje--respondido { opacity: .75; }
   .pa-pedido--anulado { opacity: .7; }
   .pa-mensaje__botones { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pa-mensaje__qr { margin: 4px 0 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .pa-mensaje__qr img { width: 180px; height: 180px; border-radius: 8px; border: 1px solid var(--pa-borde, #e5e1dc); background: #fff; }
+  .pa-mensaje__qr figcaption { max-width: 260px; font-size: .9rem; }
   .pa-burbuja { display: inline-grid; place-content: center; min-width: 1.35em; height: 1.35em; padding: 0 5px; margin-left: 2px; border-radius: 999px; background: var(--pa-acento); color: #fff; font-size: .72rem; font-weight: 700; line-height: 1; }
   .pa-pestanas button[aria-current="page"] .pa-burbuja { background: #fff; color: var(--pa-acento-oscuro); }
 

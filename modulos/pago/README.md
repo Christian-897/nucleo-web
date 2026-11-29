@@ -108,6 +108,47 @@ antes de volver.
 4. **Pentest** (skill `pentest-strix-sitios-dinamicos`).
 5. Recién ahí, credenciales de producción.
 
+## Nombre en el estado de cuenta (v0.50.4)
+
+`ConfigPago.descriptorTarjeta` (solo Mercado Pago) se envía como
+`statement_descriptor`: el nombre que ve el comprador en el estado de cuenta
+de su tarjeta. Mercado Pago acepta hasta **13 caracteres**; `descriptorTarjeta()`
+quita tildes y símbolos, pasa a mayúsculas y recorta. `pago-libre` y `compra`
+lo llenan solos con `nombreSitio` (se puede cambiar con su propio
+`descriptorTarjeta`).
+
+Sin esto, el banco muestra el **nombre de usuario** de la cuenta de Mercado
+Pago (a veces un código como `FFDGEBCAH26347`) y el cliente que no reconoce el
+cargo lo desconoce. Conviene además cambiar ese nombre de usuario en la cuenta.
+Con tarjetas de débito, algunos bancos igual muestran un código propio.
+
+## Pagar desde el celular (v0.50.5)
+
+En un computador, en vez de ir a Flow o Mercado Pago, se puede mostrar el
+cobro como **QR**: el comprador lo escanea, paga en su celular con sus apps
+y la página del computador se entera sola.
+
+```ts
+import { irAPagar, pagoEnCelular } from "nucleo-web/pago/cliente";
+const r = await irAPagar(datos, { redirigir: false });   // { ok, url, orden }
+if (r.ok && r.url && r.orden) pagoEnCelular(contenedor, { url: r.url, orden: r.orden });
+```
+
+- El QR se dibuja en el navegador con `core/qr.ts`: el enlace no pasa por
+  ningún servicio externo. Solo se dibuja si el enlace es de una pasarela
+  conocida (`destinoPermitido`).
+- `pagoEnCelular` pregunta el estado cada 4 s (`/api/pago/estado?external_reference=`);
+  cuando el webhook marca la orden como pagada, lleva a `/pago/retorno/`.
+  A los 16 minutos da el código por vencido.
+- **El enlace vence de verdad en la pasarela:** un cobro pedido con
+  `redirigir: false` lleva `enCelular: true`, y el servidor le pide a Flow
+  `timeout` y a Mercado Pago `expires` + `expiration_date_to` por
+  `vencimientoCelularSeg` (900 s por defecto, entre 300 y 3600). Así una foto
+  del QR no sirve después. Los pagos normales no vencen.
+- Lo que confirma el pago sigue siendo **solo el webhook**: la consulta de
+  estado únicamente informa.
+- Ofrece también «Prefiero pagar en este computador» con el mismo enlace.
+
 ## Revisión de pagos en el panel
 
 `crearPanel({ …, revisionPagos: true })` + `<PanelAdmin … revisionPagos />` +

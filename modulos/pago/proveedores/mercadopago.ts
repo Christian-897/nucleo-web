@@ -41,6 +41,20 @@ export function idPagoMercadoPagoValido(id: unknown): id is string {
   return typeof id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(id);
 }
 
+/** Fecha ISO 8601 con milisegundos y zona, como la pide Mercado Pago. */
+function fechaMP(ms: number): string {
+  return new Date(ms).toISOString().replace("Z", "+00:00");
+}
+
+/** `expires` + rango de vigencia desde ahora (un minuto antes, por desfase de reloj). */
+export function vigenciaMercadoPago(segundos: number, ahora = Date.now()) {
+  return {
+    expires: true,
+    expiration_date_from: fechaMP(ahora - 60_000),
+    expiration_date_to: fechaMP(ahora + segundos * 1000),
+  };
+}
+
 export async function crearCobroMercadoPago(
   accessToken: string,
   datos: DatosCobro
@@ -64,6 +78,10 @@ export async function crearCobroMercadoPago(
     },
     auto_return: "approved",
     notification_url: datos.urlConfirmacion,
+    // Nombre en el estado de cuenta de la tarjeta (máx. 13, ya limpio).
+    ...(datos.descriptorTarjeta ? { statement_descriptor: datos.descriptorTarjeta } : {}),
+    // Pago con QR: la preferencia deja de aceptar pagos al vencer.
+    ...(datos.vencimientoSeg ? vigenciaMercadoPago(datos.vencimientoSeg) : {}),
   };
 
   const res = await fetchConTimeout(`${API_MP}/checkout/preferences`, {

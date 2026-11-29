@@ -78,6 +78,10 @@ export const configContacto: ConfigCotizacion = {
 - En **Mensajes** del panel se ve «Sin correo» y el botón cambia a
   **Responder por WhatsApp** (un número de 9 dígitos se completa con 56).
 - Sin la opción, todo sigue igual que antes: el correo es obligatorio.
+- **QR para el celular (v0.50.4):** si el mensaje trae teléfono, el panel
+  ofrece un QR que abre WhatsApp en el celular, en el chat con ese cliente,
+  sin usar WhatsApp Web en el PC. Se dibuja en el panel (`core/qr.ts`):
+  el número no sale a ningún servicio externo.
 - Cada mensaje gasta un correo del cupo diario de Resend. Si el aviso no
   sale, el mensaje igual queda en el panel (marcado "No llegó por correo").
 

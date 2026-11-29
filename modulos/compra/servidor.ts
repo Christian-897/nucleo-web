@@ -55,6 +55,7 @@ export function crearConfigPagoCompra(config: ConfigCompra): ConfigPago {
   return {
     proveedores: config.proveedores,
     retencionDias: config.retencionDias ?? 90,
+    descriptorTarjeta: config.descriptorTarjeta ?? config.nombreSitio,
 
     async prepararPedido(cuerpo, env) {
       const items = Array.isArray(cuerpo.items) ? cuerpo.items.slice(0, maxLineas + 1) : [];

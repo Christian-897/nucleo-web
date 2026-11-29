@@ -25,6 +25,7 @@ import {
 } from "./resumen-vista";
 import { crearVistaSitio } from "./sitio-vista";
 import { crearVistaAyuda } from "./ayuda-vista";
+import { qrComoSvg } from "../qr";
 import { leerModo, PESTANAS_SOLO_TIENDA, textoSegunModo } from "../modo";
 import { IDS_ZONAS, NOMBRES_RETIRO, nombreZona, textoRetiro, textosDespacho, type TarifasDespacho, type ZonaDespacho } from "../../despacho/calculo";
 
@@ -2888,12 +2889,13 @@ async function cargarMensajes(solo = false) {
       const botones = crear("div", "pa-mensaje__botones");
       // Sin correo (formulario de Contacto), se responde por WhatsApp al teléfono que dejó.
       const digitos = String(m.telefono || "").replace(/\D/g, "");
+      const enlaceWa = `https://wa.me/${digitos.length === 9 ? "56" + digitos : digitos}`;
       const responder = m.email
         ? crear("a", "pa-boton pa-boton--chico", "Responder por correo")
         : crear("a", "pa-boton pa-boton--chico", "Responder por WhatsApp");
       responder.href = m.email
         ? `mailto:${m.email}?subject=${encodeURIComponent("Re: tu mensaje")}`
-        : `https://wa.me/${digitos.length === 9 ? "56" + digitos : digitos}`;
+        : enlaceWa;
       if (!m.email) { responder.target = "_blank"; responder.rel = "noopener"; }
       const marcar = crear("button", "pa-boton pa-boton--suave pa-boton--chico", m.atendido ? "Volver a pendiente" : "Marcar como respondido");
       marcar.type = "button";
@@ -2921,7 +2923,35 @@ async function cargarMensajes(solo = false) {
         avisar("Mensaje borrado.");
         await cargarMensajes();
       });
-      botones.append(responder, marcar, borrar);
+      botones.append(responder);
+      // QR para abrir el chat en el celular sin usar WhatsApp Web en el PC (v0.50.4).
+      // Se dibuja acá mismo (qr.ts): nada sale a un servicio externo.
+      let qr: HTMLElement | null = null;
+      if (digitos.length >= 8 && digitos.length <= 15) {
+        const verQr = crear("button", "pa-boton pa-boton--suave pa-boton--chico", "QR para el celular");
+        verQr.type = "button";
+        verQr.setAttribute("aria-expanded", "false");
+        verQr.addEventListener("click", () => {
+          if (qr) {
+            qr.hidden = !qr.hidden;
+          } else {
+            const svg = qrComoSvg(enlaceWa, `WhatsApp de ${m.nombre}`);
+            if (!svg) return avisar("No se pudo generar el código.");
+            qr = crear("figure", "pa-mensaje__qr");
+            const img = document.createElement("img");
+            img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+            img.alt = `Código QR para escribirle a ${m.nombre} por WhatsApp`;
+            img.width = 180;
+            img.height = 180;
+            qr.append(img, crear("figcaption", "pa-tenue", "Apúntalo con la cámara del celular: se abre WhatsApp en el chat con este cliente."));
+            li.append(qr);
+          }
+          verQr.setAttribute("aria-expanded", String(!qr.hidden));
+          verQr.textContent = qr.hidden ? "QR para el celular" : "Ocultar QR";
+        });
+        botones.append(verQr);
+      }
+      botones.append(marcar, borrar);
       li.append(botones);
       return li;
     })

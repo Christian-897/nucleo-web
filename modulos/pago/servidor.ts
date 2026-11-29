@@ -30,8 +30,7 @@ import {
   credencialesFlow,
   proveedorConfigurado,
   secretoWebhookMercadoPago,
-  tokenMercadoPago,
-} from "./config";
+  tokenMercadoPago, descriptorTarjeta, vencimientoCelular } from "./config";
 import {
   consultarCobroFlow,
   crearCobroFlow,
@@ -236,6 +235,9 @@ export async function iniciarPago(
         proveedor === "flow" ? rutas.retornoFlow : `${rutas.retorno}?proveedor=${proveedor}`
       ),
       medioFlow: proveedor === "flow" ? medioFlowValido(pedido.medioFlow) : undefined,
+      descriptorTarjeta: proveedor === "mercadopago" ? descriptorTarjeta(config.descriptorTarjeta) : undefined,
+      // Pago con QR: el enlace vence en la pasarela (v0.50.5). Un pago normal no vence.
+      vencimientoSeg: cuerpo.enCelular === true ? vencimientoCelular(config.vencimientoCelularSeg) : undefined,
     });
     registro.idProveedor = cobro.idProveedor;
     await guardarRegistro(env, registro, config);

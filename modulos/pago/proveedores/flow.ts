@@ -67,6 +67,8 @@ export async function crearCobroFlow(
   };
   // Medio de pago directo (ej. transferencia): va dentro de lo firmado.
   if (datos.medioFlow) params.paymentMethod = String(datos.medioFlow);
+  // Pago con QR: pasado este plazo la orden vence y ya no se puede pagar.
+  if (datos.vencimientoSeg) params.timeout = String(datos.vencimientoSeg);
   const s = await firmarFlow(params, cred.secretKey);
   const res = await fetchConTimeout(`${baseUrlFlow(cred.sandbox)}/payment/create`, {
     method: "POST",

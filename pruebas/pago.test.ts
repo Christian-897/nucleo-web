@@ -10,6 +10,8 @@ import { validarCarrito } from "../modulos/carrito/servidor";
 import {
   ErrorPedido,
   crearEndpointsPago,
+  descriptorTarjeta,
+  vencimientoCelular,
   destinoPermitido,
   firmarFlow,
   verificarFirmaMercadoPago,
@@ -180,6 +182,83 @@ async function run() {
     assert.equal(destinoPermitido("http://www.flow.cl/pay"), false);
     assert.equal(destinoPermitido("https://flow.cl.sitio-falso.com/pay"), false);
     assert.equal(destinoPermitido("https://evil.com"), false);
+  });
+
+  console.log("Nombre en el estado de cuenta (v0.50.4):");
+
+  await prueba("descriptorTarjeta limpia tildes y símbolos y recorta a 13", () => {
+    assert.equal(descriptorTarjeta("Novalis"), "NOVALIS");
+    assert.equal(descriptorTarjeta("Sasha Anette"), "SASHA ANETTE");
+    assert.equal(descriptorTarjeta("Ñandú & Cía."), "NANDU CIA");
+    assert.equal(descriptorTarjeta("Mueblería Taller Crea Frutillar"), "MUEBLERIA TAL");
+    assert.equal(descriptorTarjeta("  ***  "), undefined);
+    assert.equal(descriptorTarjeta(undefined), undefined);
+    assert.equal(descriptorTarjeta(123), undefined);
+  });
+
+  await prueba("Mercado Pago recibe statement_descriptor cuando el sitio lo define", async () => {
+    const conNombre = crearEndpointsPago({ ...crearConfig(["mercadopago"]), descriptorTarjeta: "Novalis Spa" });
+    const res = await conNombre.iniciar.onRequestPost({
+      request: new Request(`${ORIGEN}/api/pago/iniciar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: ORIGEN, "CF-Connecting-IP": "10.9.9.9" },
+        body: JSON.stringify({ proveedor: "mercadopago", email: "cliente@example.com", items: [{ productoId: "silla", cantidad: 1 }] }),
+      }),
+      env,
+    });
+    assert.equal(res.status, 200);
+    assert.equal(ultimaPreferenciaMP?.statement_descriptor, "NOVALIS SPA");
+  });
+
+  await prueba("sin descriptorTarjeta, la preferencia no lo lleva (como antes)", async () => {
+    await pedirPago({ proveedor: "mercadopago", email: "cliente@example.com", items: [{ productoId: "silla", cantidad: 1 }] });
+    assert.equal("statement_descriptor" in (ultimaPreferenciaMP ?? {}), false);
+  });
+
+  console.log("Vencimiento del enlace al pagar con QR (v0.50.5):");
+
+  // IP propia para no gastar el tope de intentos de las pruebas de abajo.
+  let ipQr = 0;
+  const pedirQr = (cuerpo: unknown) =>
+    pago.iniciar.onRequestPost({
+      request: new Request(`${ORIGEN}/api/pago/iniciar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: ORIGEN, "CF-Connecting-IP": `10.7.0.${++ipQr}` },
+        body: JSON.stringify(cuerpo),
+      }),
+      env,
+    });
+
+  await prueba("vencimientoCelular: 900 por defecto, acotado a 5–60 minutos", () => {
+    assert.equal(vencimientoCelular(undefined), 900);
+    assert.equal(vencimientoCelular(60), 300);
+    assert.equal(vencimientoCelular(99999), 3600);
+    assert.equal(vencimientoCelular(1200), 1200);
+  });
+
+  await prueba("pago con QR por Flow: lleva timeout y queda firmado", async () => {
+    const r = await pedirQr({ proveedor: "flow", email: "cliente@example.com", enCelular: true, items: [{ productoId: "silla", cantidad: 1 }] });
+    assert.equal(r.status, 200);
+    const enviado = Object.fromEntries(ultimoCobroFlow!.entries());
+    assert.equal(enviado.timeout, "900");
+    const { s, ...firmados } = enviado;
+    assert.equal(s, await firmarFlow(firmados, env.FLOW_SECRET_KEY as string));
+  });
+
+  await prueba("pago con QR por Mercado Pago: la preferencia vence en 15 minutos", async () => {
+    const antes = Date.now();
+    await pedirQr({ proveedor: "mercadopago", email: "cliente@example.com", enCelular: true, items: [{ productoId: "silla", cantidad: 1 }] });
+    assert.equal(ultimaPreferenciaMP?.expires, true);
+    const hasta = Date.parse(ultimaPreferenciaMP?.expiration_date_to);
+    assert.ok(Math.abs(hasta - (antes + 900_000)) < 5_000, "vence 15 min después");
+    assert.match(String(ultimaPreferenciaMP?.expiration_date_to), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+00:00$/);
+  });
+
+  await prueba("un pago normal (sin QR) no vence en ninguna pasarela", async () => {
+    await pedirQr({ proveedor: "flow", email: "cliente@example.com", items: [{ productoId: "silla", cantidad: 1 }] });
+    assert.equal(ultimoCobroFlow!.get("timeout"), null);
+    await pedirQr({ proveedor: "mercadopago", email: "cliente@example.com", items: [{ productoId: "silla", cantidad: 1 }] });
+    assert.equal("expires" in (ultimaPreferenciaMP ?? {}), false);
   });
 
   console.log("Iniciar pago:");

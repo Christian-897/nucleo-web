@@ -42,6 +42,11 @@ export interface ConfigPagoLibre {
    * su página para elegir. En los correos y el panel se ve «Transferencia (Flow)».
    */
   transferencia?: { medioFlow?: number };
+  /**
+   * Nombre en el estado de cuenta de la tarjeta, solo Mercado Pago (v0.50.4).
+   * Por defecto, `nombreSitio`. Se limpia y recorta a 13 caracteres.
+   */
+  descriptorTarjeta?: string;
 }
 
 /** Medio elegido dentro de un proveedor. Hoy solo existe la transferencia por Flow. */

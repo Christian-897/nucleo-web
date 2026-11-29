@@ -110,8 +110,51 @@ export interface ConfigPago {
   /** Tope de intentos de pago por IP. Por defecto 10 cada 10 minutos. */
   rateLimit?: { max: number; ventanaSeg: number };
 
+  /**
+   * Solo Mercado Pago (v0.50.4): nombre que ve el comprador en el estado de
+   * cuenta de su tarjeta (`statement_descriptor`). Mercado Pago acepta hasta
+   * 13 caracteres; se limpia y recorta con `descriptorTarjeta`. Sin él, el
+   * banco puede mostrar el nombre de usuario de la cuenta o un código, y el
+   * cliente que no reconoce el cargo lo desconoce (contracargo).
+   */
+  descriptorTarjeta?: string;
+
+  /**
+   * Pago desde el celular (v0.50.5): segundos que el enlace del QR se puede
+   * pagar. Se le pide a la pasarela (Flow `timeout`, Mercado Pago `expires`),
+   * así que pasado el plazo el enlace muere de verdad. Por defecto 900 (15 min),
+   * entre 300 y 3600. Los pagos normales (sin QR) no llevan vencimiento.
+   */
+  vencimientoCelularSeg?: number;
+
   /** Días que se guarda el registro del pedido en KV. Por defecto 30. */
   retencionDias?: number;
+}
+
+/**
+ * Deja un texto apto para el estado de cuenta: sin tildes, en mayúsculas,
+ * solo letras, números y espacios, hasta 13 caracteres (límite de Mercado
+ * Pago). «Sasha Anette» → «SASHA ANETTE»; «Ñandú & Cía.» → «NANDU CIA».
+ * Devuelve undefined si no queda nada.
+ */
+export function descriptorTarjeta(texto: unknown): string | undefined {
+  if (typeof texto !== "string") return undefined;
+  const limpio = texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 13)
+    .trim();
+  return limpio || undefined;
+}
+
+/** Segundos de vigencia del enlace del QR, acotados a 5–60 minutos. */
+export function vencimientoCelular(seg: unknown): number {
+  const n = typeof seg === "number" && Number.isFinite(seg) ? Math.round(seg) : 900;
+  return Math.min(3600, Math.max(300, n));
 }
 
 export const RUTAS_POR_DEFECTO = {

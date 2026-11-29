@@ -42,6 +42,10 @@ export interface DatosCobro {
   urlRetorno: string;
   /** Solo Flow: `paymentMethod` (medio de pago directo). Ver `PedidoPago.medioFlow`. */
   medioFlow?: number;
+  /** Solo Mercado Pago: `statement_descriptor`, ya limpio (máx. 13). */
+  descriptorTarjeta?: string;
+  /** Pago desde el celular: segundos que el enlace se puede pagar (la pasarela lo hace cumplir). */
+  vencimientoSeg?: number;
 }
 
 export interface CobroCreado {

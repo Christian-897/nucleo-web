@@ -93,6 +93,13 @@ await pagarLibre({ ...opcionDePago(fd.get("proveedor")), nombre, email, … });
 - Si el sitio no configura `transferencia`, un pedido con `medio: "transferencia"`
   se cobra como Flow normal.
 
+### Pagar desde el celular (v0.50.5)
+
+`pagarLibre(datos, { redirigir: false })` devuelve `url` y `orden`, y
+`pagoEnCelular(contenedor, { url, orden })` muestra el QR y espera la
+confirmación (ver el README de `pago`). En el formulario basta un segundo
+botón «Pagar desde mi celular»; conviene esconderlo en pantallas de celular.
+
 La página `/pago/retorno` es la misma del módulo `pago` (llama a
 `/api/pago/estado`). Lo que confirma el pago es el **webhook**, no esa página.
 
