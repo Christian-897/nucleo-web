@@ -2994,9 +2994,13 @@ function pintarBurbujaResenas(pendientes: number) {
   b.title = `${pendientes} por revisar`;
 }
 
+/** Reseñas de servicio (v0.51): la misma pestaña, con otra ruta y otra lista. */
+const RESENAS_SERVICIO = raiz.querySelector<HTMLElement>('[data-vista="resenas"]')?.dataset.resenasModo === "servicio";
+const RUTA_RESENAS = RESENAS_SERVICIO ? "resenas-servicio" : "resenas";
+
 async function accionResena(cuerpo: Record<string, unknown>, boton: HTMLButtonElement, aviso: string) {
   boton.disabled = true;
-  const r = await enviar(`${API}/resenas`, cuerpo);
+  const r = await enviar(`${API}/${RUTA_RESENAS}`, cuerpo);
   if (siSeCerro(r.status)) return;
   if (!r.ok) {
     boton.disabled = false;
@@ -3008,6 +3012,7 @@ async function accionResena(cuerpo: Record<string, unknown>, boton: HTMLButtonEl
 
 /** solo = true: solo actualiza la burbuja de la pestaña (al entrar al panel). */
 async function cargarResenas(solo = false) {
+  if (RESENAS_SERVICIO) return cargarResenasServicio(solo);
   const r = await obtener<{ pendientes: number; total: number; resenas: ResenaPanel[] }>(`${API}/resenas`);
   if (siSeCerro(r.status)) return;
   if (!r.ok) {
@@ -3094,6 +3099,183 @@ async function cargarResenas(solo = false) {
   );
 }
 $("[data-resenas-todas]").addEventListener("change", () => cargarResenas());
+
+// ─────────────────────── reseñas de servicio (v0.51) ───────────────────────
+
+interface ResenaServicioPanel {
+  id: string;
+  nombre: string;
+  negocio: string;
+  estrellas: number;
+  texto: string;
+  proyecto: string;
+  correo: string;
+  fecha: string;
+  estado: "pendiente" | "aprobada" | "rechazada";
+  respuesta: string;
+}
+interface EsperandoPanel {
+  id: string;
+  cliente: string;
+  correo: string;
+  proyecto: string;
+  fecha: string;
+  enlace: string;
+}
+
+function botonChico(texto: string, suave = true): HTMLButtonElement {
+  const b = crear("button", suave ? "pa-boton pa-boton--suave pa-boton--chico" : "pa-boton pa-boton--chico", texto);
+  b.type = "button";
+  return b;
+}
+
+async function copiarTexto(texto: string, campo?: HTMLInputElement) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    avisar("Enlace copiado. Pégalo en WhatsApp o en un correo.");
+  } catch {
+    campo?.select();
+    avisar("Selecciónalo y cópialo con Ctrl+C (o mantén presionado en el celular).");
+  }
+}
+
+async function cargarResenasServicio(solo = false) {
+  const r = await obtener<{ pendientes: number; total: number; resenas: ResenaServicioPanel[]; esperando: EsperandoPanel[] }>(`${API}/resenas-servicio`);
+  if (siSeCerro(r.status)) return;
+  if (!r.ok) {
+    if (!solo) avisar(r.datos.message || "No se pudieron cargar las reseñas.");
+    return;
+  }
+  pintarBurbujaResenas(r.datos.pendientes);
+  if (solo) return;
+  const todas = $<HTMLInputElement>("[data-resenas-todas]").checked;
+  const lista = todas ? r.datos.resenas : r.datos.resenas.filter((x) => x.estado === "pendiente");
+  $("[data-resumen-resenas]").textContent = r.datos.total
+    ? `${r.datos.pendientes} por revisar · ${r.datos.total} en total` + (!todas && !lista.length ? ". Estás al día." : "")
+    : "Todavía no hay reseñas. Pídele una a tu próximo cliente con el cuadro de arriba.";
+  const fecha = (iso: string) => new Date(iso).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" });
+  const etiqueta = { pendiente: ["Por revisar", "pa-etiqueta--alerta"], aprobada: ["Publicada", "pa-etiqueta--ok"], rechazada: ["Rechazada", ""] } as const;
+  $("[data-lista-resenas]").replaceChildren(
+    ...lista.map((x) => {
+      const li = crear("li", "pa-pedido pa-mensaje");
+      const cabeza = crear("div", "pa-pedido__cabeza");
+      const izq = crear("div");
+      const [texto, clase] = etiqueta[x.estado];
+      izq.append(
+        crear("strong", "", x.nombre),
+        document.createTextNode(x.negocio ? ` · ${x.negocio} ` : " "),
+        crear("span", "pa-resena__estrellas", "★".repeat(x.estrellas) + "☆".repeat(5 - x.estrellas)),
+        document.createTextNode(" "),
+        crear("span", `pa-etiqueta ${clase}`, texto)
+      );
+      cabeza.append(izq, crear("span", "pa-tenue pa-chico", fecha(x.fecha)));
+      const datos = [x.proyecto && `Proyecto: ${x.proyecto}`, x.correo && `${x.correo} (no se publica)`].filter(Boolean).join(" · ");
+      li.append(cabeza, crear("p", "pa-mensaje__texto", x.texto));
+      if (datos) li.append(crear("p", "pa-pedido__dato", datos));
+      if (x.respuesta) li.append(crear("p", "pa-pedido__dato", `Tu respuesta: ${x.respuesta}`));
+
+      const botones = crear("div", "pa-mensaje__botones");
+      if (x.estado !== "aprobada") {
+        const aprobar = botonChico("Aprobar y publicar", false);
+        aprobar.addEventListener("click", () => void accionResena({ accion: "aprobar", id: x.id }, aprobar, "Reseña publicada."));
+        botones.append(aprobar);
+      }
+      if (x.estado === "pendiente") {
+        const rechazar = botonChico("Rechazar");
+        rechazar.addEventListener("click", () => void accionResena({ accion: "rechazar", id: x.id }, rechazar, "Reseña rechazada: no se publica."));
+        botones.append(rechazar);
+      }
+      if (x.estado === "aprobada") {
+        const ocultar = botonChico("Despublicar");
+        ocultar.addEventListener("click", () => void accionResena({ accion: "rechazar", id: x.id }, ocultar, "Reseña despublicada."));
+        botones.append(ocultar);
+      }
+      const responder = botonChico(x.respuesta ? "Cambiar respuesta" : "Responder");
+      responder.addEventListener("click", () => {
+        const caja = li.querySelector<HTMLElement>(".pa-resena__responder");
+        if (caja) return caja.querySelector("textarea")?.focus();
+        const form = crear("div", "pa-resena__responder");
+        const area = crear("textarea");
+        area.rows = 3;
+        area.maxLength = 1000;
+        area.value = x.respuesta;
+        area.setAttribute("aria-label", `Respuesta a ${x.nombre}`);
+        area.placeholder = "Tu respuesta se publica bajo la reseña (vacío = sin respuesta).";
+        const guardar = botonChico("Guardar respuesta", false);
+        guardar.addEventListener("click", () => void accionResena({ accion: "responder", id: x.id, texto: area.value }, guardar, area.value.trim() ? "Respuesta guardada." : "Respuesta quitada."));
+        form.append(area, guardar);
+        li.append(form);
+        area.focus();
+      });
+      botones.append(responder);
+      const eliminar = botonChico("Eliminar");
+      eliminar.addEventListener("click", () => {
+        if (!confirm(`¿Eliminar la reseña de ${x.nombre}? Se borra todo (también su enlace) y no se puede deshacer.`)) return;
+        void accionResena({ accion: "eliminar", id: x.id }, eliminar, "Reseña eliminada.");
+      });
+      botones.append(eliminar);
+      li.append(botones);
+      return li;
+    })
+  );
+
+  // Enlaces enviados que todavía no tienen reseña.
+  $("[data-rs-esperando-bloque]").hidden = !r.datos.esperando.length;
+  $("[data-rs-esperando]").replaceChildren(
+    ...r.datos.esperando.map((x) => {
+      const li = crear("li", "pa-fila pa-fila--correo");
+      const info = crear("div");
+      info.append(
+        crear("div", "pa-fila__nombre", x.cliente),
+        crear("div", "pa-fila__datos", [x.proyecto, x.correo || "sin correo", `enlace creado el ${new Date(x.fecha).toLocaleDateString("es-CL")}`].filter(Boolean).join(" · "))
+      );
+      const botones = crear("div", "pa-fila__botones");
+      const copiar = botonChico("Copiar enlace");
+      copiar.addEventListener("click", () => void copiarTexto(x.enlace));
+      const borrar = botonChico("Borrar");
+      borrar.addEventListener("click", () => {
+        if (!confirm(`¿Borrar el enlace de ${x.cliente}? Deja de servir.`)) return;
+        void accionResena({ accion: "borrar-invitacion", id: x.id }, borrar, "Enlace borrado.");
+      });
+      botones.append(copiar, borrar);
+      li.append(info, botones);
+      return li;
+    })
+  );
+}
+
+if (RESENAS_SERVICIO) {
+  const form = $<HTMLFormElement>('[data-form="pedir-resena"]');
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const boton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const dato = (n: string) => (form.elements.namedItem(n) as HTMLInputElement).value;
+    boton.disabled = true;
+    const r = await enviar(`${API}/resenas-servicio`, { accion: "invitar", cliente: dato("cliente"), correo: dato("correo"), proyecto: dato("proyecto") });
+    boton.disabled = false;
+    if (siSeCerro(r.status)) return;
+    if (!r.ok) {
+      const errores = Object.values((r.datos.errores ?? {}) as Record<string, string>);
+      return avisar(errores[0] || r.datos.message || "No se pudo crear el enlace.");
+    }
+    const avisos: Record<string, string> = {
+      enviado: "Listo: le enviamos el enlace por correo. También puedes copiarlo y mandarlo por WhatsApp.",
+      simulado: "Enlace creado. El correo no salió (falta configurar el envío): cópialo y mándaselo por WhatsApp.",
+      "sin-correo": "Enlace creado. Cópialo y mándaselo por WhatsApp.",
+      fallo: "Enlace creado, pero el correo no salió. Cópialo y mándaselo por WhatsApp.",
+    };
+    form.reset(); // antes de poner el enlace: reset también vaciaría su casilla
+    $("[data-rs-enlace-aviso]").textContent = avisos[String(r.datos.correo)] ?? avisos["sin-correo"];
+    $<HTMLInputElement>("[data-rs-enlace-texto]").value = String(r.datos.enlace ?? "");
+    $("[data-rs-enlace]").hidden = false;
+    await cargarResenasServicio();
+  });
+  $("[data-rs-enlace-copiar]").addEventListener("click", () => {
+    const campo = $<HTMLInputElement>("[data-rs-enlace-texto]");
+    void copiarTexto(campo.value, campo);
+  });
+}
+
 
 // ─────────────────────────── suscriptores ───────────────────────────
 

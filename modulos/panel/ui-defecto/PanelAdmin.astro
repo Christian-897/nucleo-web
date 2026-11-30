@@ -41,6 +41,8 @@ interface Props {
   mensajes?: boolean;
   /** Muestra la pestaña "Reseñas" (el sitio montó panel.resenas y el formulario /resena/, v0.45). */
   resenas?: boolean;
+  /** Pestaña "Reseñas" de un negocio de servicios: pedir la reseña a un cliente y moderarla (v0.51). */
+  resenasServicio?: boolean;
   /** Muestra el interruptor "Sitio en construcción" en Resumen (el sitio montó panel.construccion). */
   construccion?: boolean;
   /**
@@ -71,7 +73,7 @@ import { LIMITES } from "../../carrusel/tipos";
 import { textoSegunModo, type ModoPanel } from "../modo";
 import { LIMITES_CATEGORIA } from "../../catalogo/categorias";
 import { LIMITES_BOLETIN } from "../../newsletter/boletin";
-const { nombre, logo, tienda = "/", colores = {}, maxDestacados, coloresGraficos = [], carrusel = false, contenido = false, boletines = false, revisionPagos = false, despacho = false, mensajes = false, resenas = false, construccion = false, modo = "tienda", pagos = false, googleAnalytics = "", pixelMeta = "", clarity = "" } = Astro.props;
+const { nombre, logo, tienda = "/", colores = {}, maxDestacados, coloresGraficos = [], carrusel = false, contenido = false, boletines = false, revisionPagos = false, despacho = false, mensajes = false, resenas = false, resenasServicio = false, construccion = false, modo = "tienda", pagos = false, googleAnalytics = "", pixelMeta = "", clarity = "" } = Astro.props;
 const servicios = modo === "servicios";
 /** Texto escrito para tiendas, adaptado al modo del panel. */
 const t = (texto: string) => textoSegunModo(texto, modo);
@@ -126,7 +128,7 @@ const graficos = coloresGraficos.filter((x) => COLOR.test(x)).slice(0, 5).join("
       <button type="button" data-tab="sitio" hidden={!contenido}>Diseño y textos</button>
       <button type="button" data-tab="pedidos" hidden={servicios}>Pedidos</button>
       <button type="button" data-tab="mensajes" hidden={!mensajes}>Mensajes <span class="pa-burbuja" data-mensajes-pendientes hidden></span></button>
-      <button type="button" data-tab="resenas" hidden={!resenas}>Reseñas <span class="pa-burbuja" data-resenas-pendientes hidden></span></button>
+      <button type="button" data-tab="resenas" hidden={!resenas && !resenasServicio}>Reseñas <span class="pa-burbuja" data-resenas-pendientes hidden></span></button>
       <button type="button" data-tab="suscriptores" hidden={servicios}>Suscriptores</button>
       <button type="button" data-tab="seguridad">Seguridad</button>
     </nav>
@@ -647,12 +649,34 @@ const graficos = coloresGraficos.filter((x) => COLOR.test(x)).slice(0, 5).join("
     </section>
 
     <!-- ───────────── reseñas (v0.45) ───────────── -->
-    <section class="pa-vista" data-vista="resenas" hidden>
+    <section class="pa-vista" data-vista="resenas" data-resenas-modo={resenasServicio ? "servicio" : "tienda"} hidden>
       <div class="pa-titulo"><h1>Reseñas</h1></div>
-      <p class="pa-tenue">Opiniones de compradores verificados. Al marcar un pedido como enviado, al comprador le llega un correo para opinar. <strong>Nada se publica sin que lo apruebes.</strong> Puedes rechazar, eliminar (insultos, odio, spam o datos personales) y responder en público.</p>
+      {resenasServicio && (
+        <Fragment>
+          <p class="pa-tenue">Al entregar un trabajo, pídele la reseña al cliente: le llega un enlace personal. <strong>Nada se publica sin que lo apruebes.</strong> Si un cliente te pide retirar su reseña, usa <strong>Eliminar</strong>: se borra todo.</p>
+          <form class="pa-caja pa-rs-pedir" data-form="pedir-resena" novalidate>
+            <h2>Pedir una reseña</h2>
+            <div class="pa-rs-pedir__campos">
+              <label class="pa-campo">Cliente<input name="cliente" maxlength="80" required placeholder="Nombre y apellido" /></label>
+              <label class="pa-campo">Correo (opcional)<input name="correo" type="email" maxlength="254" placeholder="Sin correo: copias el enlace" /></label>
+              <label class="pa-campo">Proyecto (opcional)<input name="proyecto" maxlength="120" placeholder="Ej: Sitio web de su negocio" /></label>
+            </div>
+            <button class="pa-boton" type="submit">Crear enlace</button>
+            <div class="pa-rs-enlace" data-rs-enlace hidden>
+              <p data-rs-enlace-aviso></p>
+              <div class="pa-rs-enlace__fila"><input data-rs-enlace-texto readonly aria-label="Enlace para el cliente" /><button type="button" class="pa-boton pa-boton--suave pa-boton--chico" data-rs-enlace-copiar>Copiar</button></div>
+            </div>
+          </form>
+        </Fragment>
+      )}
+      <p class="pa-tenue" hidden={resenasServicio}>Opiniones de compradores verificados. Al marcar un pedido como enviado, al comprador le llega un correo para opinar. <strong>Nada se publica sin que lo apruebes.</strong> Puedes rechazar, eliminar (insultos, odio, spam o datos personales) y responder en público.</p>
       <label class="pa-casilla"><input type="checkbox" data-resenas-todas /> Ver también las aprobadas y rechazadas</label>
       <p class="pa-tenue" data-resumen-resenas></p>
       <ul class="pa-lista" data-lista-resenas aria-live="polite"></ul>
+      <div data-rs-esperando-bloque hidden>
+        <h2 class="pa-rs-subtitulo">Esperando respuesta</h2>
+        <ul class="pa-lista" data-rs-esperando></ul>
+      </div>
     </section>
 
     <!-- ───────────── suscriptores ───────────── -->
@@ -1237,6 +1261,15 @@ const graficos = coloresGraficos.filter((x) => COLOR.test(x)).slice(0, 5).join("
   .pa-mensaje--respondido { opacity: .75; }
   .pa-pedido--anulado { opacity: .7; }
   .pa-mensaje__botones { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pa-rs-pedir { width: 100%; max-width: none; margin: 14px 0 18px; }
+  .pa-rs-pedir h2, .pa-rs-subtitulo { margin: 0; font-size: 1.05rem; }
+  .pa-rs-subtitulo { margin: 22px 0 10px; }
+  .pa-rs-pedir__campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .pa-rs-pedir .pa-boton { justify-self: start; }
+  .pa-rs-enlace { display: grid; gap: 6px; padding: 12px; border-radius: 10px; background: var(--pa-fondo); }
+  .pa-rs-enlace p { margin: 0; }
+  .pa-rs-enlace__fila { display: flex; gap: 8px; }
+  .pa-rs-enlace__fila input { flex: 1; min-width: 0; font: inherit; font-size: .88rem; padding: 8px 10px; border: 1.5px solid var(--pa-borde); border-radius: 10px; background: #fff; }
   .pa-mensaje__qr { margin: 4px 0 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .pa-mensaje__qr img { width: 180px; height: 180px; border-radius: 8px; border: 1px solid var(--pa-borde, #e5e1dc); background: #fff; }
   .pa-mensaje__qr figcaption { max-width: 260px; font-size: .9rem; }

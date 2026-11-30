@@ -29,6 +29,7 @@
  *
  * Si nadie editó nada, la página pasa sin tocar: lo estático ya es correcto.
  */
+import { esPagina, siguienteCompleto, sinValidadores } from "../../core/borde";
 import type { EnvBase } from "../../core/tipos";
 import { enlaceCorreo, enlaceTelefono, enlaceWhatsapp } from "../contacto/index";
 import { urlComoLlegar, urlInsercion } from "../mapa/index";
@@ -124,19 +125,20 @@ export function crearBordeContenido(fuente: FuenteContenido) {
   const clavesRedes = fuente.esquema.campos.filter((c) => c.tipo === "url" && "red" in c && c.red).map((c) => c.clave);
 
   return {
-    async onRequest(ctx: { request: Request; env: EnvBase; next: () => Promise<Response> }): Promise<Response> {
-      const res = await ctx.next();
-      const tipo = res.headers.get("Content-Type") || "";
-      if (ctx.request.method !== "GET" || !tipo.includes("text/html")) return res;
+    async onRequest(ctx: { request: Request; env: EnvBase; next: (entrada?: Request) => Promise<Response> }): Promise<Response> {
       const ruta = new URL(ctx.request.url).pathname;
-      if (ruta.startsWith("/admin") || ruta.startsWith("/api/")) return res;
+      if (ctx.request.method !== "GET" || !esPagina(ruta) || ruta.startsWith("/admin") || ruta.startsWith("/api/")) return ctx.next();
       let estado: EstadoContenido;
       try {
         estado = await fuente.obtener(ctx.env);
       } catch {
-        return res; // si KV falla, se sirve lo estático
+        return ctx.next(); // si KV falla, se sirve lo estático
       }
-      if (!estado.editado) return res;
+      if (!estado.editado) return ctx.next();
+      // Sin 304: lo editado tiene que verse aunque el navegador guarde la página (v0.51).
+      const res = sinValidadores(await siguienteCompleto(ctx.request, ctx.next));
+      const tipo = res.headers.get("Content-Type") || "";
+      if (!tipo.includes("text/html")) return res;
       const v = estado.valores;
       const valor = (el: ElementoHtml, attr: string) => {
         const clave = el.getAttribute(attr) || "";

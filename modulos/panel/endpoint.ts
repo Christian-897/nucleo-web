@@ -31,6 +31,7 @@
  *   functions/api/admin/mensajes.ts        export const { onRequestGet, onRequestPost } = panel.mensajes;
  *   functions/api/admin/pagos.ts           export const { onRequestGet } = panel.pagos;   (v0.49, con pagos: true)
  *   functions/api/admin/resenas.ts         export const { onRequestGet, onRequestPost } = panel.resenas;
+ *   functions/api/admin/resenas-servicio.ts export const { onRequestGet, onRequestPost } = panel.resenasServicio;
  *   functions/media/[id].ts                export const { onRequestGet } = panel.media;
  *   functions/admin/_middleware.ts         export const { onRequest } = panel.cabeceras;
  *   functions/api/admin/_middleware.ts     export const { onRequest } = panel.cabeceras;
@@ -60,6 +61,8 @@ import { crearGestionMensajes } from "./mensajes";
 import { crearGestionPagos } from "./pagos";
 import { crearGestionResenas } from "./resenas";
 import type { Resenas } from "../resenas/servidor";
+import { crearGestionResenasServicio } from "./resenas-servicio";
+import type { ResenasServicio } from "../resenas-servicio/servidor";
 import { construccionGet, construccionPost } from "./construccion";
 
 export interface OpcionesPanel extends ConfigPanel {
@@ -98,6 +101,12 @@ export interface OpcionesPanel extends ConfigPanel {
    * para opinar al marcar un pedido como enviado.
    */
   resenas?: Resenas;
+  /**
+   * Reseñas de servicio (crearResenasServicio, v0.51): la MISMA instancia que
+   * usa el formulario público. Con ella, la pestaña "Reseñas" pide reseñas a
+   * clientes y las modera. Ruta: functions/api/admin/resenas-servicio.ts.
+   */
+  resenasServicio?: ResenasServicio;
   /** Días que se guarda la marca de "enviado". Por defecto 90. */
   retencionPedidosDias?: number;
   /** Zona horaria del negocio para las métricas. Por defecto America/Santiago. */
@@ -111,6 +120,7 @@ export function crearPanel(opciones: OpcionesPanel) {
   const categorias = opciones.catalogo ? crearGestionCategorias(opciones.catalogo, opciones) : null;
   const pedidos = crearGestionPedidos(opciones.retencionPedidosDias, opciones.catalogo, opciones.resenas);
   const resenas = opciones.resenas ? crearGestionResenas(opciones.resenas) : null;
+  const resenasServicio = opciones.resenasServicio ? crearGestionResenasServicio(opciones.resenasServicio) : null;
   const resumen = crearResumen(opciones.zonaHoraria);
   const portada = opciones.carrusel ? crearGestionCarrusel(opciones.carrusel, opciones) : null;
   const contenido = opciones.contenido ? crearGestionContenido(opciones.contenido, opciones) : null;
@@ -161,6 +171,11 @@ export function crearPanel(opciones: OpcionesPanel) {
     resenas: {
       onRequestGet: (c: Ctx) => (resenas ? resenas.get(c) : noDisponible()),
       onRequestPost: (c: Ctx) => (resenas ? resenas.post(c) : noDisponible()),
+    },
+    /** Reseñas de servicio: pedir, aprobar, rechazar, responder y eliminar (v0.51). */
+    resenasServicio: {
+      onRequestGet: (c: Ctx) => (resenasServicio ? resenasServicio.get(c) : noDisponible()),
+      onRequestPost: (c: Ctx) => (resenasServicio ? resenasServicio.post(c) : noDisponible()),
     },
     /** Métricas de ventas (pestaña Resumen). */
     resumen: { onRequestGet: (c: Ctx) => resumen(c) },
