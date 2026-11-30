@@ -22,6 +22,19 @@ function marco(config: ConfigPagoLibre, titulo: string, filas: [string, string][
 <p style="font-size:12px;color:#888">${escapeHtml(config.nombreSitio)}</p></td></tr></table></body></html>`;
 }
 
+/** Filas de documento y desglose (v0.50.6). Sin datos nuevos, no agrega nada. */
+function filasTributarias(p: PagoLibreRegistrado, conFactura: boolean): [string, string][] {
+  const filas: [string, string][] = [];
+  if (p.documento) filas.push(["Documento", p.documento === "factura" ? "Factura" : "Boleta"]);
+  if (typeof p.neto === "number" && typeof p.iva === "number") {
+    filas.push(["Neto", formatearMonto(p.neto)], ["IVA", formatearMonto(p.iva)], ["Total", formatearMonto(p.monto)]);
+  }
+  if (conFactura && p.factura) {
+    filas.push(["RUT", p.factura.rut], ["Razón social", p.factura.razonSocial], ["Giro", p.factura.giro], ["Dirección", p.factura.direccion]);
+  }
+  return filas;
+}
+
 export function correoNegocio(config: ConfigPagoLibre, p: PagoLibreRegistrado, origen: string) {
   const panel = escapeHtml(origen + (config.rutaPanel ?? "/admin/"));
   return {
@@ -35,6 +48,7 @@ export function correoNegocio(config: ConfigPagoLibre, p: PagoLibreRegistrado, o
         ["Concepto", p.conceptoLabel],
         ["Detalle", p.detalle],
         ["Medio", nombreMedio(p)],
+        ...filasTributarias(p, true),
         ["Orden", p.orden],
       ],
       `El pago ya está confirmado por ${escapeHtml(nombreMedio(p))}. También lo ves en <a href="${panel}">el panel</a>.`
@@ -53,9 +67,12 @@ export function correoPagador(config: ConfigPagoLibre, p: PagoLibreRegistrado) {
         ["Concepto", p.conceptoLabel],
         ["Detalle", p.detalle],
         ["Medio", nombreMedio(p)],
+        ...filasTributarias(p, true),
         ["N.º de orden", p.orden],
       ],
-      "Guarda este correo como comprobante. Si tienes dudas, responde este mensaje."
+      p.documento === "factura"
+        ? "Guarda este correo como comprobante. Tu factura electrónica te llegará por separado. Si tienes dudas, responde este mensaje."
+        : "Guarda este correo como comprobante. Si tienes dudas, responde este mensaje."
     ),
   };
 }

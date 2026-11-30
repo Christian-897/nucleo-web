@@ -29,6 +29,10 @@ export function crearGestionPagos() {
         monto: p.monto,
         proveedor: p.proveedor,
         medio: p.medio,
+        documento: p.documento,
+        neto: p.neto,
+        iva: p.iva,
+        factura: p.factura,
       })),
     });
   }

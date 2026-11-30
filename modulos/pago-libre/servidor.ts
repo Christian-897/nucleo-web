@@ -18,6 +18,7 @@ import { HONEYPOT_FIELD } from "../../core/validar";
 import type { ConfigPago, PedidoGuardado } from "../pago/config";
 import { ErrorPedido, type Proveedor } from "../pago/tipos";
 import { conceptosDe, type ConfigPagoLibre, type EnvPagoLibre, type MedioPagoLibre } from "./config";
+import type { DatosFactura, DocumentoTributario } from "./tributario";
 import { validarPagoLibre } from "./esquema";
 import { correoNegocio, correoPagador } from "./plantilla-correo";
 
@@ -34,6 +35,11 @@ export interface PagoLibreRegistrado {
   proveedor: Proveedor;
   /** «transferencia» si se pagó por transferencia a través de Flow (v0.50.3). */
   medio?: MedioPagoLibre;
+  /** v0.50.6: boleta o factura, desglose y datos para emitir la factura. */
+  documento?: DocumentoTributario;
+  neto?: number;
+  iva?: number;
+  factura?: DatosFactura;
 }
 
 interface MetadataPagoLibre {
@@ -44,6 +50,10 @@ interface MetadataPagoLibre {
   detalle: string;
   origen: string;
   medio?: MedioPagoLibre;
+  documento?: DocumentoTributario;
+  neto?: number;
+  iva?: number;
+  factura?: DatosFactura;
   [k: string]: unknown;
 }
 
@@ -93,10 +103,15 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
         detalle: d.detalle,
         origen: new URL(request.url).origin,
         ...(transferencia ? { medio: "transferencia" as const } : {}),
+        documento: d.documento,
+        neto: d.desglose.neto,
+        iva: d.desglose.iva,
+        ...(d.factura ? { factura: d.factura } : {}),
       };
       return {
         descripcion: `${conceptoLabel} — ${config.nombreSitio}`,
-        monto: d.monto,
+        // Se cobra el total que calcula el servidor (con IVA), nunca uno del navegador.
+        monto: d.desglose.total,
         email: d.email,
         metadata,
         ...(transferencia && config.transferencia?.medioFlow ? { medioFlow: config.transferencia.medioFlow } : {}),
@@ -124,6 +139,9 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
         monto: confirmacion.monto,
         proveedor: confirmacion.proveedor,
         ...(meta.medio === "transferencia" ? { medio: "transferencia" as const } : {}),
+        ...(meta.documento ? { documento: meta.documento } : {}),
+        ...(typeof meta.neto === "number" ? { neto: meta.neto, iva: meta.iva } : {}),
+        ...(meta.factura ? { factura: meta.factura } : {}),
       };
       const ttl = retencionDias * 86400;
       // Si KV falla, se lanza el error: `pago` responde 500 y el proveedor reintenta.

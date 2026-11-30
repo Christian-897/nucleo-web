@@ -4,6 +4,7 @@
  */
 export * from "./config";
 export { leerMonto, formatearMonto } from "./monto";
+export * from "./tributario";
 export { validarPagoLibre, type DatosPagoLibre } from "./esquema";
 export { crearConfigPagoLibre, listarPagosLibres, type PagoLibreRegistrado } from "./servidor";
 export { crearEndpointsPagoLibre } from "./endpoint";

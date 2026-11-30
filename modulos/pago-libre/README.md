@@ -93,6 +93,32 @@ await pagarLibre({ ...opcionDePago(fd.get("proveedor")), nombre, email, … });
 - Si el sitio no configura `transferencia`, un pedido con `medio: "transferencia"`
   se cobra como Flow normal.
 
+### Boleta o factura (v0.50.6)
+
+```ts
+export const configPagoLibre: ConfigPagoLibre = {
+  // …
+  montos: "neto",   // el cliente escribe el neto; se cobra neto + IVA
+  factura: true,    // ofrece factura y pide los datos del SII
+  // tasaIva: 0.19, // por defecto
+};
+```
+
+- **El total lo calcula el servidor** con `desgloseIva`; lo que mande el
+  navegador como total o IVA se ignora. Con boleta o factura se cobra lo mismo:
+  el documento solo cambia cómo se muestra.
+- Con `montos: "con-iva"` (por defecto, como antes) el monto escrito es el
+  total y el neto se calcula hacia atrás.
+- **Factura** (`documento: "factura"`): exige `rutEmpresa` (dígito verificador
+  con `core/rut.ts`), `razonSocial`, `giro` y `direccion`. Sin `factura: true`
+  en la config, se ignora y queda boleta.
+- Documento, neto, IVA y datos de factura quedan en **Pagos recibidos** del
+  panel («Emitir factura» / «Emitir boleta») y en los dos correos.
+- En el navegador, `desgloseIva`, `rutValido` y `formatearRut` (desde
+  `pago-libre/cliente`) sirven para mostrar el resumen mientras se escribe.
+- El documento **no se emite solo**: eso sería un módulo de facturación
+  electrónica aparte.
+
 ### Pagar desde el celular (v0.50.5)
 
 `pagarLibre(datos, { redirigir: false })` devuelve `url` y `orden`, y

@@ -47,6 +47,16 @@ export interface ConfigPagoLibre {
    * Por defecto, `nombreSitio`. Se limpia y recorta a 13 caracteres.
    */
   descriptorTarjeta?: string;
+  /**
+   * Boleta o factura (v0.50.6). «con-iva» (por defecto): el monto que escribe
+   * el cliente es el total. «neto»: se le suma el IVA y se cobra el total.
+   * El cálculo lo hace siempre el servidor.
+   */
+  montos?: "con-iva" | "neto";
+  /** Tasa de IVA. Por defecto 0,19. */
+  tasaIva?: number;
+  /** Ofrecer factura: pide RUT (con dígito verificador), razón social, giro y dirección. */
+  factura?: boolean;
 }
 
 /** Medio elegido dentro de un proveedor. Hoy solo existe la transferencia por Flow. */

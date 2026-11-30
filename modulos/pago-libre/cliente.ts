@@ -7,6 +7,9 @@
  */
 import { irAPagar, type ResultadoIniciarPago } from "../pago/cliente";
 export { pagoEnCelular, consultarEstadoOrden, type OpcionesPagoEnCelular } from "../pago/cliente";
+// Solo para mostrar el resumen mientras se escribe: el total lo decide el servidor.
+export { desgloseIva, TASA_IVA_DEFECTO, type Desglose } from "./tributario";
+export { rutValido, formatearRut } from "../../core/rut";
 import type { Proveedor } from "../pago/tipos";
 
 export { leerMonto, formatearMonto } from "./monto";

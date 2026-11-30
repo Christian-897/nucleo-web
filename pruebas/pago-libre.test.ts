@@ -330,4 +330,84 @@ await prueba("nombre en el estado de cuenta: por defecto, el nombre del sitio (v
   assert.equal(crearConfigPagoLibre({ ...config, descriptorTarjeta: "OTRO" }).descriptorTarjeta, "OTRO");
 });
 
+console.log("Boleta o factura (v0.50.6):");
+
+const { rutValido, formatearRut, limpiarRut } = await import("../core/rut");
+const { desgloseIva } = await import("../modulos/pago-libre/tributario");
+
+await prueba("RUT: dígito verificador, K y formato", () => {
+  assert.equal(rutValido("76.123.456-0"), true);
+  assert.equal(rutValido("76123456-7"), false);
+  assert.equal(rutValido("11.111.111-1"), true);
+  assert.equal(rutValido("10.000.013-k"), true, "dígito K en minúscula");
+  assert.equal(rutValido("abc"), false);
+  assert.equal(limpiarRut(" 76.123.456-0 "), "76123456-0");
+  assert.equal(formatearRut("761234560"), "76.123.456-0");
+});
+
+await prueba("desgloseIva: neto + 19 % y total con IVA incluido", () => {
+  assert.deepEqual(desgloseIva(350000, { montos: "neto" }), { neto: 350000, iva: 66500, total: 416500 });
+  assert.deepEqual(desgloseIva(119000), { neto: 100000, iva: 19000, total: 119000 });
+  assert.deepEqual(desgloseIva(5001, { montos: "neto" }), { neto: 5001, iva: 950, total: 5951 });
+});
+
+const pagoNeto = crearEndpointsPagoLibre({ ...config, montos: "neto", factura: true });
+const pedirNeto = (cuerpo: Record<string, unknown>) => {
+  ip++;
+  return pagoNeto.iniciar.onRequestPost({
+    request: new Request(`${ORIGEN}/api/pago/iniciar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: ORIGEN, "CF-Connecting-IP": `10.2.0.${ip}` },
+      body: JSON.stringify(cuerpo),
+    }),
+    env,
+  });
+};
+const datosFactura = { documento: "factura", rutEmpresa: "76.123.456-0", razonSocial: "Muebles Ejemplo SpA", giro: "Fabricación de muebles", direccion: "Av. Providencia 1234, Santiago" };
+
+await prueba("con montos netos, Flow cobra el total con IVA que calcula el servidor", async () => {
+  const r = await pedirNeto({ ...base, monto: "350.000" });
+  assert.equal(r.status, 200);
+  assert.equal(ultimoCobroFlow!.get("amount"), "416500");
+});
+
+await prueba("el navegador no puede mandar su propio total ni su propio IVA", async () => {
+  await pedirNeto({ ...base, monto: "350.000", total: 1, iva: 0, neto: 1 });
+  assert.equal(ultimoCobroFlow!.get("amount"), "416500");
+});
+
+await prueba("factura: exige RUT válido y los datos del SII", async () => {
+  const malo = await pedirNeto({ ...base, ...datosFactura, rutEmpresa: "76.123.456-7", razonSocial: "", giro: "", direccion: "" });
+  assert.equal(malo.status, 400);
+  const e = ((await malo.json()) as { fieldErrors: Record<string, string[]> }).fieldErrors;
+  assert.match(e.rutEmpresa[0], /dígito verificador/);
+  assert.ok(e.razonSocial && e.giro && e.direccion);
+});
+
+await prueba("si el sitio no ofrece factura, se ignora y queda boleta", async () => {
+  const r = await pedir({ ...base, ...datosFactura, rutEmpresa: "cualquier-cosa" });
+  assert.equal(r.status, 200);
+});
+
+await prueba("confirmada con factura: panel y correos traen documento, desglose y datos", async () => {
+  correos.length = 0;
+  const r = await pedirNeto({ ...base, ...datosFactura, monto: "350.000" });
+  const { orden } = (await r.json()) as { orden: string };
+  const token = `FTOK${tokenFlow}`;
+  pagosFlow[token] = { status: 2, commerceOrder: orden, amount: 416500, currency: "CLP" };
+  const aviso = await pagoNeto.webhookFlow.onRequestPost({
+    request: new Request(`${ORIGEN}/api/pago/webhook-flow`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `token=${token}` }),
+    env,
+  });
+  assert.equal(aviso.status, 200);
+  const p = (await listarPagosLibres(env)).pagos.find((x) => x.orden === orden)!;
+  assert.equal(p.documento, "factura");
+  assert.equal(p.neto, 350000);
+  assert.equal(p.iva, 66500);
+  assert.equal(p.monto, 416500);
+  assert.deepEqual(p.factura, { rut: "76.123.456-0", razonSocial: "Muebles Ejemplo SpA", giro: "Fabricación de muebles", direccion: "Av. Providencia 1234, Santiago" });
+  const negocio = correos.find((c) => c.to !== base.email)!;
+  for (const t of ["Factura", "$350.000", "$66.500", "$416.500", "76.123.456-0", "Muebles Ejemplo SpA"]) assert.ok(negocio.html.includes(t), `correo del negocio con ${t}`);
+});
+
 console.log(`\n${pasaron} pruebas pasaron.`);

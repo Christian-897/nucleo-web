@@ -2376,7 +2376,11 @@ async function cargarResumen() {
 
 // ─── pagos de monto libre (v0.49) ───
 
-interface PagoRecibido { orden: string; fecha: string; nombre: string; email: string; concepto: string; detalle: string; monto: number; proveedor: string; medio?: string }
+interface PagoRecibido {
+  orden: string; fecha: string; nombre: string; email: string; concepto: string; detalle: string; monto: number; proveedor: string; medio?: string;
+  documento?: "boleta" | "factura"; neto?: number; iva?: number;
+  factura?: { rut: string; razonSocial: string; giro: string; direccion: string };
+}
 const NOMBRE_PROVEEDOR: Record<string, string> = { flow: "Flow", mercadopago: "Mercado Pago" };
 
 async function cargarPagos() {
@@ -2396,6 +2400,14 @@ async function cargarPagos() {
         crear("div", "pa-fila__datos", `${p.concepto}${p.detalle ? ` — ${p.detalle}` : ""}`),
         crear("div", "pa-fila__datos pa-tenue", `${diaHora(p.fecha)} · ${p.medio === "transferencia" ? "Transferencia (Flow)" : NOMBRE_PROVEEDOR[p.proveedor] ?? p.proveedor} · ${p.email} · orden ${p.orden}`)
       );
+      // v0.50.6: qué documento emitir y, si es factura, los datos para el SII.
+      if (p.documento) {
+        const desglose = typeof p.neto === "number" && typeof p.iva === "number" ? ` · neto ${formatearPrecio(p.neto)} + IVA ${formatearPrecio(p.iva)}` : "";
+        li.append(crear("div", "pa-fila__datos", `${p.documento === "factura" ? "Emitir factura" : "Emitir boleta"}${desglose}`));
+      }
+      if (p.factura) {
+        li.append(crear("div", "pa-fila__datos pa-tenue", `RUT ${p.factura.rut} · ${p.factura.razonSocial} · ${p.factura.giro} · ${p.factura.direccion}`));
+      }
       return li;
     })
   );

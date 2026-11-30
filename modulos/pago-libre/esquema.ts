@@ -2,13 +2,20 @@ import { z } from "zod";
 import { normalizeInput, trimmedString } from "../../core/validar";
 import { conceptosDe, limitesDe, type ConfigPagoLibre } from "./config";
 import { formatearMonto, leerMonto } from "./monto";
+import { rutValido, formatearRut } from "../../core/rut";
+import { desgloseIva, type DatosFactura, type Desglose, type DocumentoTributario } from "./tributario";
 
 export interface DatosPagoLibre {
   nombre: string;
   email: string;
   concepto: string;
+  /** Lo que escribió el cliente (neto o total, según `montos`). */
   monto: number;
   detalle: string;
+  /** v0.50.6: documento, desglose calculado acá y datos de factura. */
+  documento: DocumentoTributario;
+  desglose: Desglose;
+  factura?: DatosFactura;
 }
 
 export type ResultadoValidacion =
@@ -42,6 +49,32 @@ export function validarPagoLibre(cuerpo: Record<string, unknown>, config: Config
   else if (monto < minimo) fieldErrors.monto = [`El monto mínimo es ${formatearMonto(minimo)}.`];
   else if (monto > maximo) fieldErrors.monto = [`El monto máximo es ${formatearMonto(maximo)}. Para montos mayores, escríbenos.`];
 
+  // Boleta o factura: solo si el sitio ofrece factura; si no, siempre boleta.
+  const documento: DocumentoTributario = config.factura && cuerpo.documento === "factura" ? "factura" : "boleta";
+  let factura: DatosFactura | undefined;
+  if (documento === "factura") {
+    const fe = z.object({
+      rutEmpresa: z.string().refine(rutValido, "Revisa el RUT: el dígito verificador no cuadra."),
+      razonSocial: trimmedString(100, 2),
+      giro: trimmedString(80, 2),
+      direccion: trimmedString(150, 5),
+    }).safeParse({
+      rutEmpresa: texto(cuerpo.rutEmpresa ?? ""),
+      razonSocial: texto(cuerpo.razonSocial ?? ""),
+      giro: texto(cuerpo.giro ?? ""),
+      direccion: texto(cuerpo.direccion ?? ""),
+    });
+    if (fe.success) {
+      factura = { rut: formatearRut(fe.data.rutEmpresa), razonSocial: fe.data.razonSocial, giro: fe.data.giro, direccion: fe.data.direccion };
+    } else {
+      Object.assign(fieldErrors, fe.error.flatten().fieldErrors);
+    }
+  }
+
   if (!r.success || Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
-  return { ok: true, datos: { nombre: r.data.nombre, email: r.data.email, concepto: r.data.concepto, monto: monto!, detalle: r.data.detalle } };
+  const desglose = desgloseIva(monto!, { montos: config.montos, tasaIva: config.tasaIva });
+  return {
+    ok: true,
+    datos: { nombre: r.data.nombre, email: r.data.email, concepto: r.data.concepto, monto: monto!, detalle: r.data.detalle, documento, desglose, ...(factura ? { factura } : {}) },
+  };
 }
