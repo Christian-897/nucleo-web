@@ -41,7 +41,7 @@ solo las que usa; un sitio sin medición no carga nada ni muestra aviso.
 | Pago en la página Pagar (pago-libre) | `purchase` | `Purchase` | `compra` | la página de retorno, con `avisarCompraConfirmada(orden, monto)` |
 
 Solo viaja el tipo de formulario o el canal, nunca lo que escribió la persona.
-En un sitio de servicios, el aviso va con `negocio="servicios"` para que hable
+Con `compacto` (v0.53) el aviso es una franja angosta de una línea (sin título, «Más información» lleva a la política). En un sitio de servicios, el aviso va con `negocio="servicios"` para que hable
 del sitio y de los servicios, no de la tienda.
 
 Clarity graba la visita completa y marca la sesión con `agregar_carrito`,

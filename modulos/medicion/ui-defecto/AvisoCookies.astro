@@ -16,6 +16,12 @@ interface Props {
   negocio?: "tienda" | "servicios";
   /** El sitio usa grabaciones anónimas (Microsoft Clarity): el texto por defecto lo dice. */
   grabaciones?: boolean;
+  /**
+   * Versión compacta (v0.53): sin título, texto de una línea, botones más
+   * chicos y franja angosta. El detalle queda en la política de privacidad
+   * (información por capas). Rechazar sigue igual de fácil que aceptar.
+   */
+  compacto?: boolean;
   /** Página de la política de privacidad. */
   privacidad?: string;
   titulo?: string;
@@ -23,7 +29,7 @@ interface Props {
   aceptar?: string;
   rechazar?: string;
 }
-const { anuncios = false, grabaciones = false, negocio = "tienda" } = Astro.props;
+const { anuncios = false, grabaciones = false, negocio = "tienda", compacto = false } = Astro.props;
 const queMide = [
   negocio === "servicios" ? "cuántas personas visitan el sitio" : "cuántas personas visitan la tienda",
   negocio === "servicios" ? "qué servicios les interesan" : "qué productos les interesan",
@@ -34,15 +40,17 @@ const listaMide = queMide.length > 1 ? queMide.slice(0, -1).join(", ") + " y " +
 const {
   privacidad = "/privacidad/",
   titulo = "Cookies de medición",
-  texto = `Usamos cookies para saber ${listaMide}. Solo se activan si aceptas.`,
+  texto = compacto
+    ? `Usamos cookies para medir las visitas y mejorar ${anuncios ? "el sitio y nuestros anuncios" : "el sitio"}. Solo se activan si aceptas.`
+    : `Usamos cookies para saber ${listaMide}. Solo se activan si aceptas.`,
   aceptar = "Aceptar",
   rechazar = "Rechazar",
 } = Astro.props;
 ---
-<section class="aviso-cookies" data-aviso-cookies role="region" aria-label={titulo} hidden>
+<section class:list={["aviso-cookies", { "aviso-cookies--compacto": compacto }]} data-aviso-cookies role="region" aria-label={titulo} hidden>
   <div class="aviso-cookies__texto">
-    <p class="aviso-cookies__titulo">{titulo}</p>
-    <p>{texto} <a href={privacidad}>Política de privacidad</a></p>
+    {!compacto && <p class="aviso-cookies__titulo">{titulo}</p>}
+    <p>{texto} <a href={privacidad}>{compacto ? "Más información" : "Política de privacidad"}</a></p>
   </div>
   <div class="aviso-cookies__botones">
     <button type="button" class="aviso-cookies__boton" data-cookies-rechazar>{rechazar}</button>
@@ -74,6 +82,14 @@ const {
   @media (max-width: 520px) {
     .aviso-cookies__botones { width: 100%; }
     .aviso-cookies__boton { flex: 1; }
+  }
+  /* Compacto (v0.53): franja angosta, texto chico, botones bajos. */
+  .aviso-cookies--compacto { max-width: 600px; padding: 10px 12px 10px 16px; gap: 8px 14px; font-size: .82rem; line-height: 1.4; border-radius: 12px; }
+  .aviso-cookies--compacto .aviso-cookies__texto { flex: 1 1 260px; }
+  .aviso-cookies--compacto .aviso-cookies__boton { min-width: 0; padding: 6px 14px; font-size: .82rem; }
+  @media (max-width: 520px) {
+    .aviso-cookies--compacto { left: 8px; right: 8px; bottom: 8px; padding: 10px 12px; }
+    .aviso-cookies--compacto .aviso-cookies__boton { padding: 8px 12px; }
   }
 </style>
 
