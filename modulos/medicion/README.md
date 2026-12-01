@@ -32,6 +32,18 @@ solo las que usa; un sitio sin medición no carga nada ni muestra aviso.
 | Ir a pagar (datos OK) | `begin_checkout` | `InitiateCheckout` | `compra/cliente` (`iniciarCompra`) |
 | Compra pagada | `purchase` (`transaction_id`) | `Purchase` (`eventID` = orden) | la página `/pago/retorno` del sitio |
 
+**Negocios de servicios (v0.52):**
+
+| En el sitio | Google Analytics | Píxel de Meta | Clarity | Quién lo emite |
+|---|---|---|---|---|
+| Formulario enviado (pedir propuesta, contacto) | `generate_lead` (`form_name`) | `Lead` | `solicitud_<tipo>` | `cotizacion/cliente` (`enviarCotizacion(…, { medir: "propuesta" })`) o `avisarSolicitud(tipo)` |
+| Clic en WhatsApp, teléfono o correo | `contact` (`method`) | `Contact` | `contacto_<canal>` | el aviso de cookies escucha todos los enlaces `wa.me`, `tel:` y `mailto:` |
+| Pago en la página Pagar (pago-libre) | `purchase` | `Purchase` | `compra` | la página de retorno, con `avisarCompraConfirmada(orden, monto)` |
+
+Solo viaja el tipo de formulario o el canal, nunca lo que escribió la persona.
+En un sitio de servicios, el aviso va con `negocio="servicios"` para que hable
+del sitio y de los servicios, no de la tienda.
+
 Clarity graba la visita completa y marca la sesión con `agregar_carrito`,
 `ir_a_pagar` y `compra` (solo el nombre del evento), para filtrar grabaciones.
 

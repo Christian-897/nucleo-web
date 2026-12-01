@@ -11,6 +11,8 @@
  *   agregar al carrito → evento "agregar_carrito"
  *   ir a pagar         → evento "ir_a_pagar"
  *   compra pagada      → evento "compra"
+ *   formulario enviado → "solicitud_propuesta", "solicitud_contacto"…   (v0.52)
+ *   clic en WhatsApp…  → "contacto_whatsapp", "contacto_telefono"…     (v0.52)
  * Nunca se envían datos del comprador. Clarity oculta por defecto lo que se
  * escribe en los formularios (configurar el enmascaramiento en «Equilibrado»
  * o «Estricto», nunca «Relajado»).
@@ -20,7 +22,7 @@
  * https://*.clarity.ms https://c.bing.com. Ver README.
  */
 import { cuandoAcepte } from "./consentimiento";
-import { EVENTO_AGREGAR, EVENTO_COMPRA, EVENTO_INICIAR_COMPRA, escucharEventos, type EventoTienda } from "./eventos";
+import { EVENTO_AGREGAR, EVENTO_COMPRA, EVENTO_CONTACTO, EVENTO_INICIAR_COMPRA, EVENTO_SOLICITUD, escucharEventos, type EventoTienda } from "./eventos";
 
 const ID_CLARITY = /^[a-z0-9]{8,14}$/;
 
@@ -38,6 +40,9 @@ export function eventoParaClarity(e: EventoTienda): string | null {
   if (e.nombre === EVENTO_AGREGAR) return "agregar_carrito";
   if (e.nombre === EVENTO_INICIAR_COMPRA) return "ir_a_pagar";
   if (e.nombre === EVENTO_COMPRA) return "compra";
+  const d = (e.detalle ?? {}) as { tipo?: string; canal?: string };
+  if (e.nombre === EVENTO_SOLICITUD && d.tipo) return `solicitud_${d.tipo}`;
+  if (e.nombre === EVENTO_CONTACTO && d.canal) return `contacto_${d.canal}`;
   return null;
 }
 

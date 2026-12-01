@@ -4,6 +4,7 @@
  * reescribe el formulario, pero el envío y el manejo de errores salen de
  * acá tal cual.
  */
+import { avisarSolicitud } from "../medicion/eventos";
 
 export interface DatosCotizacionCliente {
   nombre: string;
@@ -34,7 +35,16 @@ export interface ResultadoEnvio {
  */
 export async function enviarCotizacion(
   datos: DatosCotizacionCliente,
-  opciones: { endpoint?: string } = {}
+  opciones: {
+    endpoint?: string;
+    /**
+     * Nombre del formulario para la medición (v0.52): al enviarse bien se
+     * avisa "solicitud enviada" con este tipo (Google: generate_lead, Meta:
+     * Lead). Solo se envía si la persona aceptó las cookies. Por defecto
+     * "cotizacion"; `false` = no medir.
+     */
+    medir?: string | false;
+  } = {}
 ): Promise<ResultadoEnvio> {
   const endpoint = opciones.endpoint ?? "/api/quote";
   try {
@@ -56,6 +66,7 @@ export async function enviarCotizacion(
     }
 
     if (res.ok && cuerpo.ok) {
+      if (opciones.medir !== false) avisarSolicitud(opciones.medir ?? "cotizacion");
       return { ok: true, status: res.status };
     }
     return {

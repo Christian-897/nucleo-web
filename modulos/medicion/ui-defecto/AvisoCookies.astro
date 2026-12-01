@@ -12,6 +12,8 @@
 interface Props {
   /** El sitio usa medición de anuncios (píxel de Meta): el texto por defecto lo dice. */
   anuncios?: boolean;
+  /** "servicios" (v0.52): el texto habla del sitio y de los servicios, no de la tienda. Por defecto "tienda". */
+  negocio?: "tienda" | "servicios";
   /** El sitio usa grabaciones anónimas (Microsoft Clarity): el texto por defecto lo dice. */
   grabaciones?: boolean;
   /** Página de la política de privacidad. */
@@ -21,10 +23,10 @@ interface Props {
   aceptar?: string;
   rechazar?: string;
 }
-const { anuncios = false, grabaciones = false } = Astro.props;
+const { anuncios = false, grabaciones = false, negocio = "tienda" } = Astro.props;
 const queMide = [
-  "cuántas personas visitan la tienda",
-  "qué productos les interesan",
+  negocio === "servicios" ? "cuántas personas visitan el sitio" : "cuántas personas visitan la tienda",
+  negocio === "servicios" ? "qué servicios les interesan" : "qué productos les interesan",
   ...(grabaciones ? ["cómo usan la página (grabaciones anónimas de clics y desplazamiento, sin lo que escribes)"] : []),
   ...(anuncios ? ["cómo funcionan nuestros anuncios en redes sociales"] : []),
 ];
@@ -77,5 +79,7 @@ const {
 
 <script>
   import { iniciarAvisoCookies } from "../consentimiento";
+  import { escucharContactos } from "../eventos";
   iniciarAvisoCookies();
+  escucharContactos(); // clics en WhatsApp, teléfono y correo (se envían solo si se acepta)
 </script>

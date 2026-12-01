@@ -11,6 +11,10 @@
 export const EVENTO_AGREGAR = "nucleo:carrito-agregado";
 export const EVENTO_INICIAR_COMPRA = "nucleo:compra-iniciada";
 export const EVENTO_COMPRA = "nucleo:compra-confirmada";
+/** Negocios de servicios (v0.52): un formulario enviado (pedir propuesta, contacto…). */
+export const EVENTO_SOLICITUD = "nucleo:solicitud-enviada";
+/** Negocios de servicios (v0.52): clic para escribir o llamar (WhatsApp, teléfono, correo). */
+export const EVENTO_CONTACTO = "nucleo:contacto";
 
 export interface ProductoMedido {
   productoId: string;
@@ -31,6 +35,15 @@ export interface DetalleCompra {
   monto: number;
   /** Lo que se compró (los productos con que se fue a pagar). Puede venir vacío. */
   productos: ProductoMedido[];
+}
+
+export interface DetalleSolicitud {
+  /** Qué formulario: "propuesta", "contacto"… (letras, números, - y _). */
+  tipo: string;
+}
+export type CanalContacto = "whatsapp" | "telefono" | "correo";
+export interface DetalleContacto {
+  canal: CanalContacto;
 }
 
 export interface EventoTienda {
@@ -68,7 +81,7 @@ function emitir(nombre: string, detalle: unknown): void {
  */
 export function escucharEventos(fn: (e: EventoTienda) => void): () => void {
   if (typeof window === "undefined") return () => {};
-  const nombres = [EVENTO_AGREGAR, EVENTO_INICIAR_COMPRA, EVENTO_COMPRA];
+  const nombres = [EVENTO_AGREGAR, EVENTO_INICIAR_COMPRA, EVENTO_COMPRA, EVENTO_SOLICITUD, EVENTO_CONTACTO];
   for (const e of cola().slice()) {
     try {
       fn(e);
@@ -169,4 +182,53 @@ export function avisarCompraConfirmada(orden: string, monto: number, productos?:
   }
   emitir(EVENTO_COMPRA, { orden, monto: Number(monto), productos: lista } satisfies DetalleCompra);
   return true;
+}
+
+// ─────────────── negocios de servicios (v0.52) ───────────────
+
+/**
+ * Un formulario se envió bien (pedir propuesta, contacto…). Lo llama el
+ * formulario al recibir "ok" del servidor. Solo viaja el TIPO de formulario,
+ * nunca lo que escribió la persona.
+ */
+export function avisarSolicitud(tipo: string): void {
+  const t = String(tipo ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 30) || "formulario";
+  emitir(EVENTO_SOLICITUD, { tipo: t } satisfies DetalleSolicitud);
+}
+
+/** Clic para contactar por WhatsApp, teléfono o correo. */
+export function avisarContacto(canal: CanalContacto): void {
+  if (canal !== "whatsapp" && canal !== "telefono" && canal !== "correo") return;
+  emitir(EVENTO_CONTACTO, { canal } satisfies DetalleContacto);
+}
+
+/** ¿A qué canal lleva este enlace? Puro (para probar). */
+export function canalDeEnlace(href: string): CanalContacto | null {
+  const h = String(href ?? "").trim().toLowerCase();
+  if (/^https?:\/\/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com|chat\.whatsapp\.com)\//.test(h) || h.startsWith("whatsapp:")) return "whatsapp";
+  if (h.startsWith("tel:")) return "telefono";
+  if (h.startsWith("mailto:")) return "correo";
+  return null;
+}
+
+let contactosEscuchados = false;
+
+/**
+ * Mide los clics en enlaces de WhatsApp, teléfono y correo de toda la página
+ * (un solo oyente, sirve también para enlaces que aparecen después). Lo
+ * inicia el aviso de cookies; las herramientas lo envían solo si se aceptó.
+ */
+export function escucharContactos(raiz: Document | HTMLElement = document): void {
+  if (typeof window === "undefined" || contactosEscuchados) return;
+  contactosEscuchados = true;
+  raiz.addEventListener(
+    "click",
+    (e) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a) return;
+      const canal = canalDeEnlace(a.getAttribute("href") || "");
+      if (canal) avisarContacto(canal);
+    },
+    { capture: true }
+  );
 }

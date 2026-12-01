@@ -9,6 +9,9 @@
  *   agregar al carrito → add_to_cart
  *   ir a pagar         → begin_checkout
  *   compra pagada      → purchase   (desde la página de retorno del pago)
+ * y, en negocios de servicios (v0.52):
+ *   formulario enviado → generate_lead (form_name = "propuesta", "contacto"…)
+ *   clic en WhatsApp…  → contact       (method = "whatsapp" | "telefono" | "correo")
  * Nunca se envían datos del comprador (nombre, correo, dirección, teléfono).
  *
  * No necesita script en línea: funciona con la CSP del sitio si permite
@@ -16,8 +19,8 @@
  * Analytics (connect-src, img-src). Ver README.
  */
 import { cuandoAcepte } from "./consentimiento";
-import { EVENTO_AGREGAR, EVENTO_COMPRA, EVENTO_INICIAR_COMPRA, escucharEventos, type EventoTienda } from "./eventos";
-import type { DetalleAgregar, DetalleCompra, DetalleIniciarCompra, ProductoMedido } from "./eventos";
+import { EVENTO_AGREGAR, EVENTO_COMPRA, EVENTO_CONTACTO, EVENTO_INICIAR_COMPRA, EVENTO_SOLICITUD, escucharEventos, type EventoTienda } from "./eventos";
+import type { DetalleAgregar, DetalleCompra, DetalleContacto, DetalleIniciarCompra, DetalleSolicitud, ProductoMedido } from "./eventos";
 
 const ID_GOOGLE = /^G-[A-Z0-9]{4,15}$/;
 
@@ -57,6 +60,14 @@ export function eventoParaGoogle(e: EventoTienda, moneda = "CLP"): [string, Para
     if (!x.orden) return null;
     const items = Array.isArray(x.productos) && x.productos.length ? { items: itemsGoogle(x.productos) } : {};
     return ["purchase", { transaction_id: x.orden, currency: moneda, value: x.monto, ...items }];
+  }
+  if (e.nombre === EVENTO_SOLICITUD) {
+    const x = d as unknown as DetalleSolicitud;
+    return x.tipo ? ["generate_lead", { form_name: x.tipo }] : null;
+  }
+  if (e.nombre === EVENTO_CONTACTO) {
+    const x = d as unknown as DetalleContacto;
+    return x.canal ? ["contact", { method: x.canal }] : null;
   }
   return null;
 }

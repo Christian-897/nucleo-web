@@ -164,4 +164,29 @@ await prueba("Clarity: ID válido y la tienda marca las visitas sin datos del co
   assert.equal(eventoParaClarity({ nombre: "otro", detalle: {} }), null);
 });
 
+await prueba("servicios (v0.52): solicitud y contacto en Google, Meta y Clarity, sin datos de la persona", async () => {
+  const { avisarSolicitud, avisarContacto, canalDeEnlace, EVENTO_SOLICITUD, EVENTO_CONTACTO } = await import("../modulos/medicion/eventos");
+  const vistos: { nombre: string; detalle: unknown }[] = [];
+  const dejar = escucharEventos((e) => vistos.push(e));
+  avisarSolicitud("Propuesta <script>");
+  avisarSolicitud("");
+  avisarContacto("whatsapp");
+  avisarContacto("fax" as never);
+  dejar();
+  const nuevos = vistos.filter((e) => e.nombre === EVENTO_SOLICITUD || e.nombre === EVENTO_CONTACTO);
+  assert.deepEqual(nuevos.map((e) => e.detalle), [{ tipo: "propuestascript" }, { tipo: "formulario" }, { canal: "whatsapp" }], "tipo limpio; canal desconocido no se emite");
+  assert.deepEqual(eventoParaGoogle({ nombre: EVENTO_SOLICITUD, detalle: { tipo: "propuesta" } }), ["generate_lead", { form_name: "propuesta" }]);
+  assert.deepEqual(eventoParaGoogle({ nombre: EVENTO_CONTACTO, detalle: { canal: "whatsapp" } }), ["contact", { method: "whatsapp" }]);
+  assert.deepEqual(eventoParaMeta({ nombre: EVENTO_SOLICITUD, detalle: { tipo: "contacto" } }), ["Lead", { content_name: "contacto" }]);
+  assert.deepEqual(eventoParaMeta({ nombre: EVENTO_CONTACTO, detalle: { canal: "telefono" } }), ["Contact", { content_name: "telefono" }]);
+  assert.equal(eventoParaClarity({ nombre: EVENTO_SOLICITUD, detalle: { tipo: "propuesta" } }), "solicitud_propuesta");
+  assert.equal(eventoParaClarity({ nombre: EVENTO_CONTACTO, detalle: { canal: "whatsapp" } }), "contacto_whatsapp");
+  assert.equal(canalDeEnlace("https://wa.me/56912345678?text=hola"), "whatsapp");
+  assert.equal(canalDeEnlace("https://api.whatsapp.com/send?phone=569"), "whatsapp");
+  assert.equal(canalDeEnlace("tel:+56912345678"), "telefono");
+  assert.equal(canalDeEnlace("MAILTO:contacto@novalis.cl"), "correo");
+  assert.equal(canalDeEnlace("https://wa.me.falso.cl/x"), null);
+  assert.equal(canalDeEnlace("/contacto/"), null);
+});
+
 console.log(`\n${pasaron} pruebas pasaron.`);

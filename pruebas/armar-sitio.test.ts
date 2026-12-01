@@ -40,7 +40,9 @@ prueba("sigue los imports internos y deja fuera lo que no se usa", () => {
   const p = calcularPaquete(["nucleo-web/cotizacion"]);
   assert.ok(p.archivos.includes("modulos/cotizacion/index.ts"));
   assert.ok(p.archivos.includes("core/seguridad.ts"), "arrastra lo que cotizacion usa del core");
-  assert.deepEqual(p.modulos, ["cotizacion"]);
+  // v0.52: el formulario avisa "solicitud enviada" a la medición (solo eventos.ts, sin herramientas).
+  assert.deepEqual(p.modulos, ["cotizacion", "medicion"]);
+  assert.deepEqual(p.archivos.filter((a) => a.startsWith("modulos/medicion/")), ["modulos/medicion/eventos.ts"]);
   assert.ok(!p.archivos.some((a) => a.startsWith("modulos/catalogo/")));
   assert.ok(!p.archivos.some((a) => a.startsWith("pruebas/") || a.startsWith("docs/")));
   for (const a of p.archivos) assert.ok(existsSync(a), a);
@@ -71,7 +73,7 @@ prueba("copia en <sitio>/nucleo/ con package.json, README y VERSION.txt", () => 
   const version = readFileSync(join(d, "VERSION.txt"), "utf8");
   const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
   assert.match(version, new RegExp(`nucleo-web v${pkg.version.replace(/\./g, "\\.")} — copiado el 2026-11-15`));
-  assert.match(version, /Módulos \(1\): cotizacion/);
+  assert.match(version, /Módulos \(2\): cotizacion, medicion/);
   // Volver a armar reemplaza la carpeta (no quedan archivos viejos).
   writeFileSync(join(d, "sobra.ts"), "");
   copiarPaquete(p, s);

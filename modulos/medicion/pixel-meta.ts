@@ -9,6 +9,8 @@
  *   agregar al carrito → AddToCart
  *   ir a pagar         → InitiateCheckout
  *   compra pagada      → Purchase   (con eventID = número de orden)
+ *   formulario enviado → Lead       (content_name = tipo de formulario)   v0.52
+ *   clic en WhatsApp…  → Contact    (content_name = canal)                v0.52
  * Nunca se envían datos del comprador (nombre, correo, teléfono, dirección):
  * no se usa la "coincidencia avanzada".
  *
@@ -16,8 +18,8 @@
  * https://connect.facebook.net; img-src y connect-src https://www.facebook.com.
  */
 import { cuandoAcepte } from "./consentimiento";
-import { EVENTO_AGREGAR, EVENTO_COMPRA, EVENTO_INICIAR_COMPRA, escucharEventos, type EventoTienda } from "./eventos";
-import type { DetalleAgregar, DetalleCompra, DetalleIniciarCompra } from "./eventos";
+import { EVENTO_AGREGAR, EVENTO_COMPRA, EVENTO_CONTACTO, EVENTO_INICIAR_COMPRA, EVENTO_SOLICITUD, escucharEventos, type EventoTienda } from "./eventos";
+import type { DetalleAgregar, DetalleCompra, DetalleContacto, DetalleIniciarCompra, DetalleSolicitud } from "./eventos";
 
 const ID_PIXEL = /^\d{15,16}$/;
 
@@ -83,6 +85,14 @@ export function eventoParaMeta(e: EventoTienda, moneda = "CLP"): [string, Params
         }
       : {};
     return ["Purchase", { value: x.monto, currency: moneda, content_type: "product", ...detalle }, x.orden];
+  }
+  if (e.nombre === EVENTO_SOLICITUD) {
+    const x = d as unknown as DetalleSolicitud;
+    return x.tipo ? ["Lead", { content_name: x.tipo }] : null;
+  }
+  if (e.nombre === EVENTO_CONTACTO) {
+    const x = d as unknown as DetalleContacto;
+    return x.canal ? ["Contact", { content_name: x.canal }] : null;
   }
   return null;
 }
