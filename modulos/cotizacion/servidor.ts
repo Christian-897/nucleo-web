@@ -18,6 +18,7 @@ import {
   verifyTurnstile,
   checkRateLimit,
   jsonResponse,
+  leerJsonAcotado,
 } from "../../core/seguridad";
 import { HONEYPOT_FIELD, normalizeInput } from "../../core/validar";
 import { sendNotificationEmail } from "../../core/correo";
@@ -74,12 +75,9 @@ export async function procesarCotizacion(
     return jsonResponse(403, { message: "Origen no permitido." });
   }
 
-  let raw: Record<string, unknown>;
-  try {
-    raw = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return jsonResponse(400, { message: "Cuerpo de la solicitud inválido." });
-  }
+  // v0.54: con tope de tamaño y solo objetos (antes, un cuerpo `null` daba un error 500).
+  const raw = await leerJsonAcotado(request, 32 * 1024);
+  if (!raw) return jsonResponse(400, { message: "Cuerpo de la solicitud inválido." });
 
   // Honeypot: si un bot completó el campo oculto, respondemos 200 SIN
   // procesar nada. Un 400 real le enseñaría a esquivarlo.
@@ -113,18 +111,6 @@ export async function procesarCotizacion(
 
   const ip = getClientIp(request);
 
-  const withinLimit = await checkRateLimit(
-    env.REVIEWS_KV,
-    `quote:${ip}`,
-    Number(env.RATE_LIMIT_MAX ?? config.rateLimitMax ?? 5),
-    Number(env.RATE_LIMIT_WINDOW_SECONDS ?? config.rateLimitVentanaSeg ?? 600)
-  );
-  if (!withinLimit) {
-    return jsonResponse(429, {
-      message: "Demasiadas solicitudes. Intenta nuevamente más tarde.",
-    });
-  }
-
   const turnstile = await verifyTurnstile(
     parsed.data.turnstileToken,
     env.TURNSTILE_SECRET_KEY || "",
@@ -140,6 +126,19 @@ export async function procesarCotizacion(
     );
     return jsonResponse(400, {
       message: "No pudimos verificar que eres una persona. Intenta de nuevo.",
+    });
+  }
+  // v0.54: el límite va DESPUÉS de Turnstile: cada conteo es una escritura en KV, y un bot
+  // sin token válido no debe poder gastar la cuota diaria.
+  const withinLimit = await checkRateLimit(
+    env.REVIEWS_KV,
+    `quote:${ip}`,
+    Number(env.RATE_LIMIT_MAX ?? config.rateLimitMax ?? 5),
+    Number(env.RATE_LIMIT_WINDOW_SECONDS ?? config.rateLimitVentanaSeg ?? 600)
+  );
+  if (!withinLimit) {
+    return jsonResponse(429, {
+      message: "Demasiadas solicitudes. Intenta nuevamente más tarde.",
     });
   }
 

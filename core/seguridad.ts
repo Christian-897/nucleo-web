@@ -11,7 +11,14 @@ export function getCookie(request: Request, name: string): string | null {
   const header = request.headers.get("Cookie") || "";
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=");
-    if (key === name) return decodeURIComponent(rest.join("="));
+    if (key === name) {
+      // v0.54: una cookie mal formada (ej. "%") no debe dar un error 500.
+      try {
+        return decodeURIComponent(rest.join("="));
+      } catch {
+        return null;
+      }
+    }
   }
   return null;
 }
@@ -111,4 +118,26 @@ export function jsonResponse(
       "Cache-Control": "no-store",
     },
   });
+}
+
+/**
+ * Lee un cuerpo JSON con tope de tamaño (v0.54). Devuelve el objeto, o null
+ * si es muy grande, no es JSON, o no es un objeto (null, número, lista…).
+ * Evita parsear cuerpos enormes y los TypeError con `null` o `[]`.
+ */
+export async function leerJsonAcotado(request: Request, maximo = 32 * 1024): Promise<Record<string, unknown> | null> {
+  if (Number(request.headers.get("Content-Length") || "0") > maximo) return null;
+  let texto: string;
+  try {
+    texto = await request.text();
+  } catch {
+    return null;
+  }
+  if (texto.length > maximo) return null;
+  try {
+    const d = JSON.parse(texto || "{}");
+    return d && typeof d === "object" && !Array.isArray(d) ? (d as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 }

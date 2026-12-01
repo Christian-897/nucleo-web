@@ -106,6 +106,12 @@ export interface ConfigPago {
 
   /** Forzar sandbox de Flow (por defecto lee FLOW_SANDBOX). */
   sandboxFlow?: boolean;
+  /**
+   * v0.54: si es true, un webhook de Mercado Pago sin MP_WEBHOOK_SECRET
+   * configurado se rechaza (503) en vez de aceptarse sin firma. Recomendado
+   * en producción una vez puesto el secreto en Cloudflare.
+   */
+  exigirFirmaMercadoPago?: boolean;
 
   /** Tope de intentos de pago por IP. Por defecto 10 cada 10 minutos. */
   rateLimit?: { max: number; ventanaSeg: number };

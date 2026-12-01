@@ -189,4 +189,17 @@ await prueba("servicios (v0.52): solicitud y contacto en Google, Meta y Clarity,
   assert.equal(canalDeEnlace("/contacto/"), null);
 });
 
+await prueba("v0.54: lo que pasó ANTES de aceptar no se envía al aceptar", async () => {
+  const { avisarSolicitud } = await import("../modulos/medicion/eventos");
+  (ventana as unknown as { __nucleoEventos?: unknown[] }).__nucleoEventos = [];
+  datos.delete(CLAVE_DECISION); // sin decisión
+  avisarSolicitud("antes");
+  guardarDecision(true); // acepta
+  avisarSolicitud("despues");
+  const vistos: string[] = [];
+  const dejar = escucharEventos((e) => vistos.push((e.detalle as { tipo?: string }).tipo ?? ""));
+  dejar();
+  assert.deepEqual(vistos.filter(Boolean), ["despues"]);
+});
+
 console.log(`\n${pasaron} pruebas pasaron.`);

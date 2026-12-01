@@ -124,9 +124,6 @@ export function crearResenasServicio(config: ConfigResenasServicio) {
     onRequestPost: async ({ request, env }: { request: Request; env: EnvBase }): Promise<Response> => {
       if (!isSameOrigin(request)) return jsonResponse(403, { message: "Origen no permitido." });
       const kv = env.REVIEWS_KV;
-      if (kv && !(await checkRateLimit(kv, `rserv:limite:${getClientIp(request)}`, 10, 3600))) {
-        return jsonResponse(429, { message: "Demasiados intentos. Prueba de nuevo en un rato." });
-      }
       const crudo = await request.text();
       if (crudo.length > TAMANO_MAXIMO) return jsonResponse(413, { message: "El texto es demasiado largo." });
       let c: Record<string, unknown>;
@@ -137,6 +134,10 @@ export function crearResenasServicio(config: ConfigResenasServicio) {
       }
       const inv = await validarEnlace(env, c.i, c.t);
       if (inv instanceof Response) return inv;
+      // v0.54: el límite va después de validar el enlace: sin uno real no se gasta KV.
+      if (kv && !(await checkRateLimit(kv, `rserv:limite:${getClientIp(request)}`, 10, 3600))) {
+        return jsonResponse(429, { message: "Demasiados intentos. Prueba de nuevo en un rato." });
+      }
       if (await leerResenaServicio(kv!, inv.id)) return jsonResponse(409, { message: "Ya recibimos tu reseña. ¡Gracias!" });
 
       const nombre = linea(c.nombre, 200);

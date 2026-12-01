@@ -83,7 +83,7 @@ En el sitio: `"nucleo-web": "file:./nucleo"` y `"zod"` en `dependencies`. Ver
 
 ## Módulos
 
-- **cotizacion** — formulario de presupuesto o de contacto; con `correoOpcional` basta un correo o un teléfono, y el panel ofrece «Responder por WhatsApp» (v0.50.2) con un QR para abrir el chat en el celular (v0.50.4). (listo)
+- **cotizacion** — formulario de presupuesto o de contacto; con `correoOpcional` basta un correo o un teléfono, y el panel ofrece «Responder por WhatsApp» (v0.50.2) con un QR para abrir el chat en el celular (v0.50.4). El cuerpo se lee con tope de 32 KB y solo como objeto (`leerJsonAcotado`, v0.54). (listo)
 - **carrito** — carrito de compra con validación de precio/stock en servidor. (listo)
 - **pago** — cobro con Flow y Mercado Pago, verificación de monto, firma de webhooks e idempotencia; nombre en el estado de cuenta de Mercado Pago (v0.50.4) y pago desde el celular con QR (v0.50.5). (listo)
 - **pago-libre** — la persona escribe el monto acordado (anticipo, saldo o extra) y paga con Flow o Mercado Pago, en cuotas si quiere, o por transferencia vía Flow (Khipu/Etpay, v0.50.3); boleta o factura con IVA calculado en el servidor (v0.50.6); Turnstile, mínimo y máximo, aviso por correo y **Resumen → Pagos recibidos** en el panel. Para servicios que se cotizan caso a caso. (v0.49)
@@ -110,3 +110,12 @@ En el sitio: `"nucleo-web": "file:./nucleo"` y `"zod"` en `dependencies`. Ver
 `nucleo-web/catalogo/cliente`, `nucleo-web/carrusel/cliente`, `nucleo-web/mapa/cliente` y `nucleo-web/core/turnstile` no arrastran código
 del servidor. Usarlas en los `<script>` de las páginas: el formulario del
 newsletter pesa 2 KB en vez de 58 KB.
+
+## Seguridad v0.54 (revisión antes de publicar Novalis)
+- Los límites por IP (`checkRateLimit`, una escritura en KV cada uno) van DESPUÉS de lo barato: forma del cuerpo, enlace válido, paso 2 del login y Turnstile. Así un bot no gasta la cuota diaria de escrituras del plan gratis. Además, conviene una regla de límite de Cloudflare (WAF) para `/api/*`.
+- `leerJsonAcotado`: cuerpos con tope de tamaño y solo objetos (cotización y carrito).
+- `getCookie` tolera cookies mal formadas; `?previa` del modo construcción ya no puede redirigir a otro dominio (`//otro.sitio`).
+- Pago libre: el registro usa la fecha de creación del pedido como clave, así dos confirmaciones simultáneas no duplican la entrada del panel.
+- Pagos: `exigirFirmaMercadoPago` rechaza webhooks sin `MP_WEBHOOK_SECRET` (falla cerrado). 2FA: si no se puede guardar que un código se usó, no se entra.
+- Medición: lo que pasa antes de aceptar las cookies ya no se envía al aceptar.
+- `/api/pago/estado`: responde desde KV si la orden ya está pagada y no informa de pagos que no son del sitio.

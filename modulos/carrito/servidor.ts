@@ -5,7 +5,7 @@
  * editaría el precio a $1 en las herramientas del navegador. Acá se
  * reconstruye cada línea desde `obtenerProducto`.
  */
-import { isSameOrigin, jsonResponse } from "../../core/seguridad";
+import { isSameOrigin, jsonResponse, leerJsonAcotado } from "../../core/seguridad";
 import type { EnvBase } from "../../core/tipos";
 import {
   type ConfigCarritoServidor,
@@ -153,12 +153,8 @@ export async function procesarValidacion(
   if (!isSameOrigin(request)) {
     return jsonResponse(403, { message: "Origen no permitido." });
   }
-  let cuerpo: { items?: unknown };
-  try {
-    cuerpo = (await request.json()) as { items?: unknown };
-  } catch {
-    return jsonResponse(400, { message: "Cuerpo inválido." });
-  }
+  const cuerpo = (await leerJsonAcotado(request, 64 * 1024)) as { items?: unknown } | null;
+  if (!cuerpo) return jsonResponse(400, { message: "Cuerpo inválido." });
   const validado = await validarCarrito(cuerpo.items, config);
   return jsonResponse(200, validado as unknown as Record<string, unknown>);
 }

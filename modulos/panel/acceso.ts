@@ -87,12 +87,12 @@ const MENSAJE_USUARIO = "El usuario debe tener entre 3 y 40 caracteres: letras, 
 async function usarInvitacion(ctx: Ctx, cuerpo: Record<string, unknown>): Promise<Response> {
   const { request, env } = ctx;
   if (!listo(ctx)) return jsonResponse(503, { message: "El panel no está disponible." });
+  const { invitacion, usuario, derivado } = cuerpo;
+  const VENCIDA = { message: "Este enlace ya se usó o venció. Pide uno nuevo a quien te invitó." };
+  if (!tokenValido(invitacion)) return jsonResponse(410, VENCIDA); // v0.54: antes del límite (KV)
   if (!(await checkRateLimit(env.REVIEWS_KV, `admin-invitacion:${getClientIp(request)}`, 10, 600))) {
     return jsonResponse(429, { message: "Demasiados intentos. Espera unos minutos." });
   }
-  const { invitacion, usuario, derivado } = cuerpo;
-  const VENCIDA = { message: "Este enlace ya se usó o venció. Pide uno nuevo a quien te invitó." };
-  if (!tokenValido(invitacion)) return jsonResponse(410, VENCIDA);
   if (cuerpo.accion === "revisar") {
     return (await invitacionVigente(env, invitacion)) ? jsonResponse(200, { ok: true }) : jsonResponse(410, VENCIDA);
   }
@@ -142,14 +142,15 @@ export async function entrar(ctx: Ctx): Promise<Response> {
   const { request, env } = ctx;
   if (!isSameOrigin(request)) return jsonResponse(403, { message: "Origen no permitido." });
   if (!listo(ctx)) return jsonResponse(503, { message: "El panel no está disponible." });
-  if (!(await checkRateLimit(env.REVIEWS_KV, `admin-login:${getClientIp(request)}`, 8, 600))) {
-    return jsonResponse(429, { message: "Demasiados intentos. Espera unos minutos antes de volver a probar." });
-  }
+  // v0.54: lo barato primero (forma del cuerpo); el límite cuesta una escritura en KV.
   const cuerpo = await leerJson(request);
   const RECHAZO = { message: "Usuario o contraseña incorrectos." };
   const usuario = cuerpo?.usuario;
   const derivado = cuerpo?.derivado;
   if (typeof usuario !== "string" || !derivadoValido(derivado)) return jsonResponse(401, RECHAZO);
+  if (!(await checkRateLimit(env.REVIEWS_KV, `admin-login:${getClientIp(request)}`, 8, 600))) {
+    return jsonResponse(429, { message: "Demasiados intentos. Espera unos minutos antes de volver a probar." });
+  }
   if (!(await credencialesValidas(env, usuario, derivado))) return jsonResponse(401, RECHAZO);
   const registro = await obtenerUsuario(env, usuario);
   if (registro?.dosFactores) {
@@ -163,11 +164,12 @@ export async function entrarSegundoFactor(ctx: Ctx): Promise<Response> {
   const { request, env } = ctx;
   if (!isSameOrigin(request)) return jsonResponse(403, { message: "Origen no permitido." });
   if (!listo(ctx)) return jsonResponse(503, { message: "El panel no está disponible." });
+  // v0.54: sin el paso 1 hecho (cookie de paso 2) no se gasta una escritura en KV.
+  const usuario = await usuarioDelPaso2(env, request);
+  if (!usuario) return jsonResponse(440, { message: "Se venció el tiempo para escribir el código. Vuelve a entrar." });
   if (!(await checkRateLimit(env.REVIEWS_KV, `admin-2fa:${getClientIp(request)}`, 5, 600))) {
     return jsonResponse(429, { message: "Demasiados intentos. Espera unos minutos antes de volver a probar." });
   }
-  const usuario = await usuarioDelPaso2(env, request);
-  if (!usuario) return jsonResponse(440, { message: "Se venció el tiempo para escribir el código. Vuelve a entrar." });
   const cuerpo = await leerJson(request);
   const codigo = cuerpo?.codigo;
   if (typeof codigo !== "string") return jsonResponse(400, { message: "Escribe el código." });

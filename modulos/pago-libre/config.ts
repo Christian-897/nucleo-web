@@ -47,6 +47,8 @@ export interface ConfigPagoLibre {
    * Por defecto, `nombreSitio`. Se limpia y recorta a 13 caracteres.
    */
   descriptorTarjeta?: string;
+  /** v0.54: rechazar webhooks de Mercado Pago si falta MP_WEBHOOK_SECRET (ver ConfigPago). */
+  exigirFirmaMercadoPago?: boolean;
   /**
    * Boleta o factura (v0.50.6). «con-iva» (por defecto): el monto que escribe
    * el cliente es el total. «neto»: se le suma el IVA y se cobra el total.

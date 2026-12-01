@@ -113,6 +113,21 @@ async function run() {
     assert.match(r.headers.get("Set-Cookie")!, /Max-Age=0/);
   });
 
+  await prueba("v0.54: ?previa no redirige a otro dominio con «//» ni «/\\»", async () => {
+    for (const ruta of ["//malo.example?previa=salir", "//malo.example/x?previa=" + CLAVE, "/\\malo.example?previa=salir"]) {
+      const r = await pedir(ruta, encendido);
+      const destino = r.headers.get("Location") || "";
+      assert.ok(destino.startsWith("/") && !destino.startsWith("//") && !destino.startsWith("/\\"), `${ruta} → ${destino}`);
+    }
+  });
+
+  await prueba("v0.54: una cookie mal formada no rompe (sin 500)", async () => {
+    const { getCookie } = await import("../core/seguridad");
+    const req = new Request("https://x.cl/", { headers: { Cookie: "mc_sesion=%; otra=1" } });
+    assert.equal(getCookie(req, "mc_sesion"), null);
+    assert.equal(getCookie(req, "otra"), "1");
+  });
+
   await prueba("la página escapa el nombre y descarta enlaces peligrosos", () => {
     const html = paginaConstruccion({ nombreSitio: 'X"><script>alert(1)</script>', contactos: [{ etiqueta: "a", url: "javascript:alert(1)" }], colores: { acento: "red;}</style><script>" } });
     assert.ok(!html.includes("<script>"));

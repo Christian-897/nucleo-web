@@ -155,7 +155,8 @@ export async function comprobarSegundoFactor(
     }
     if (!usado) return { ok: false, motivo: "Ese código de respaldo no es válido." };
     df.respaldos = quedan;
-    await guardarUsuario(env, registro);
+    // v0.54: si no quedó guardado que el código se usó, no se acepta (podría reutilizarse).
+    if (!(await guardarUsuario(env, registro))) return { ok: false, motivo: "No se pudo comprobar el código. Intenta de nuevo." };
     return { ok: true, fueRespaldo: true, respaldosRestantes: quedan.length };
   }
 
@@ -171,6 +172,6 @@ export async function comprobarSegundoFactor(
     return { ok: false, motivo: motivos[r.motivo || "incorrecto"] };
   }
   df.ultimoPeriodo = r.periodo || df.ultimoPeriodo;
-  await guardarUsuario(env, registro);
+  if (!(await guardarUsuario(env, registro))) return { ok: false, motivo: "No se pudo comprobar el código. Intenta de nuevo." };
   return { ok: true, respaldosRestantes: df.respaldos.length };
 }

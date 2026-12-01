@@ -219,6 +219,20 @@ await prueba("confirmado por Flow: queda en el panel y salen dos correos, con el
   assert.equal(correos.length, 2);
 });
 
+await prueba("v0.54: avisos SIMULTÁNEOS de la misma orden no duplican el registro", async () => {
+  const r = await pedir({ ...base, monto: "30.000", concepto: "anticipo" });
+  const { orden } = (await r.json()) as { orden: string };
+  const token = `FTOK${tokenFlow}`;
+  pagosFlow[token] = { status: 2, commerceOrder: orden, amount: 30000, currency: "CLP" };
+  await Promise.all([avisoFlow(token), avisoFlow(token), avisoFlow(token), avisoFlow(token)]);
+  assert.equal((await listarPagosLibres(env)).pagos.filter((x) => x.orden === orden).length, 1, "una sola entrada en el panel");
+});
+
+await prueba("v0.54: /estado no informa de pagos que no son de este sitio", async () => {
+  const r = await pago.estado.onRequestGet({ request: new Request(`${ORIGEN}/api/pago/estado?external_reference=ORD${"0".repeat(32)}`), env } as never);
+  assert.deepEqual(await r.json(), { estado: "desconocido" });
+});
+
 await prueba("Flow informa otro monto: no se registra como pago", async () => {
   const r = await pedir({ ...base, monto: "60.000" });
   const { orden } = (await r.json()) as { orden: string };
@@ -246,7 +260,7 @@ await prueba("lista del panel: el más nuevo primero", async () => {
   await avisoFlow(token);
   const { pagos } = await listarPagosLibres(env);
   assert.equal(pagos[0].orden, orden);
-  assert.equal(pagos.length, 2);
+  assert.equal(pagos.length, 3); // + el de la prueba de avisos simultáneos (v0.54)
 });
 
 await prueba("panel: /api/admin/pagos exige sesión, y sin `pagos: true` no existe", async () => {

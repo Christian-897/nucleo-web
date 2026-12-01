@@ -63,7 +63,8 @@ function redirigirSinParametro(url: URL, parametro: string, cookie: string): Res
   return new Response(null, {
     status: 303,
     headers: {
-      Location: url.pathname + url.search + url.hash,
+      // v0.54: "//otro.sitio" sería una redirección a otro dominio: siempre una sola "/".
+      Location: "/" + url.pathname.replace(/^[/\\]+/, "") + url.search + url.hash,
       "Set-Cookie": cookie,
       "Cache-Control": "no-store",
     },

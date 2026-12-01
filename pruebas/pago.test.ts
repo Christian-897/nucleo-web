@@ -320,6 +320,18 @@ async function run() {
 
   console.log("Webhook Mercado Pago:");
 
+  await prueba("v0.54: con exigirFirmaMercadoPago y sin secreto → 503, no confirma", async () => {
+    const estricto = crearEndpointsPago({ ...crearConfig(["mercadopago"]), exigirFirmaMercadoPago: true });
+    const sinSecreto = { ...env, MP_WEBHOOK_SECRET: undefined } as EnvPago;
+    const antes = confirmados.length;
+    const r = await estricto.webhookMercadoPago.onRequestPost({
+      request: new Request(`${ORIGEN}/api/pago/webhook-mercadopago?data.id=555&type=payment`, { method: "POST", body: "{}" }),
+      env: sinSecreto,
+    });
+    assert.equal(r.status, 503);
+    assert.equal(confirmados.length, antes);
+  });
+
   await prueba("firma falsa → 401 y no confirma nada", async () => {
     pagosMP["555"] = { id: 555, status: "approved", transaction_amount: 39980, currency_id: "CLP", external_reference: ordenMP };
     const antes = confirmados.length;

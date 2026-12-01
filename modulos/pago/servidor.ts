@@ -147,17 +147,6 @@ export async function iniciarPago(
     return jsonResponse(403, { message: "Origen no permitido." });
   }
 
-  const tope = config.rateLimit ?? { max: 10, ventanaSeg: 600 };
-  const dentro = await checkRateLimit(
-    env.REVIEWS_KV,
-    `pago:${getClientIp(request)}`,
-    tope.max,
-    tope.ventanaSeg
-  );
-  if (!dentro) {
-    return jsonResponse(429, { message: "Demasiados intentos. Espera unos minutos." });
-  }
-
   const cuerpo = await leerCuerpoJson(request);
   if (!cuerpo) return jsonResponse(400, { message: "Solicitud inválida." });
 
@@ -169,6 +158,18 @@ export async function iniciarPago(
     console.error(`[pago] ${proveedor} habilitado pero sin credenciales en Cloudflare`);
     return jsonResponse(503, { message: "Este medio de pago no está disponible ahora." });
   }
+  // v0.54: el límite va después de lo barato (cuerpo y proveedor): cada conteo es una escritura en KV.
+  const tope = config.rateLimit ?? { max: 10, ventanaSeg: 600 };
+  const dentro = await checkRateLimit(
+    env.REVIEWS_KV,
+    `pago:${getClientIp(request)}`,
+    tope.max,
+    tope.ventanaSeg
+  );
+  if (!dentro) {
+    return jsonResponse(429, { message: "Demasiados intentos. Espera unos minutos." });
+  }
+
   if (!env.REVIEWS_KV && !config.verificarPedido) {
     // Sin dónde guardar el monto esperado no se puede verificar después.
     console.error("[pago] falta REVIEWS_KV o verificarPedido: no se aceptan pagos");
@@ -430,6 +431,10 @@ export async function webhookMercadoPago(
       console.warn("[pago] webhook Mercado Pago con firma inválida: rechazado");
       return new Response("Firma inválida", { status: 401 });
     }
+  } else if (config.exigirFirmaMercadoPago) {
+    // v0.54: el sitio pidió firma obligatoria y falta el secreto: se rechaza (falla cerrado).
+    console.error("[pago] MP_WEBHOOK_SECRET no configurado y la firma es obligatoria: webhook rechazado");
+    return new Response("Falta configurar la firma", { status: 503 });
   } else {
     console.warn(
       "[pago] MP_WEBHOOK_SECRET no configurado: no se valida la firma (igual se consulta el pago a la API)."
@@ -477,6 +482,13 @@ export async function consultarEstado(
   const paymentId = url.searchParams.get("payment_id");
 
   try {
+    // v0.54: si la orden ya está pagada en KV, se responde desde ahí, sin llamar al
+    // proveedor (menos llamadas con las credenciales del comercio).
+    const refDirecta = url.searchParams.get("external_reference") ?? "";
+    if (ORDEN_VALIDA.test(refDirecta)) {
+      const reg = await leerRegistro(env, refDirecta);
+      if (reg?.estado === "pagada") return jsonResponse(200, { estado: "pagada", orden: refDirecta, monto: reg.monto });
+    }
     let resultado: ResultadoProveedor | null = null;
     if (paymentId && config.proveedores.includes("mercadopago") && idPagoMercadoPagoValido(paymentId)) {
       resultado = await consultarCobroMercadoPago(tokenMercadoPago(env), paymentId);
@@ -487,6 +499,11 @@ export async function consultarEstado(
     const orden = resultado?.orden ?? url.searchParams.get("external_reference") ?? "";
     const registro = ORDEN_VALIDA.test(orden) ? await leerRegistro(env, orden) : null;
 
+    // v0.54: solo se informa de órdenes de ESTE sitio (con registro en KV). Un
+    // payment_id o token de otro pago de la cuenta no revela nada.
+    if (!registro && !config.verificarPedido) {
+      return jsonResponse(200, { estado: "desconocido" });
+    }
     if (!resultado && !registro) {
       return jsonResponse(200, { estado: "desconocido" });
     }

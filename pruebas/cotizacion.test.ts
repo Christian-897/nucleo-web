@@ -170,4 +170,22 @@ prueba("con correo, el aviso mantiene el botón y escapa la dirección", () => {
   assert.match(html, /Responder por correo/);
 });
 
+// v0.54: cuerpos raros o enormes → 400 (antes, `null` daba un error 500).
+await (async () => {
+  const { leerJsonAcotado } = await import("../core/seguridad");
+  const pedir = (cuerpo: string) => new Request("https://x.cl/api/cotizacion", { method: "POST", body: cuerpo, headers: { "Content-Type": "application/json" } });
+  assert.equal(await leerJsonAcotado(pedir("null")), null);
+  assert.equal(await leerJsonAcotado(pedir("[]")), null);
+  assert.equal(await leerJsonAcotado(pedir("7")), null);
+  assert.equal(await leerJsonAcotado(pedir("{malo")), null);
+  assert.equal(await leerJsonAcotado(pedir(JSON.stringify({ a: "x".repeat(40000) }))), null, "más de 32 KB");
+  assert.deepEqual(await leerJsonAcotado(pedir('{"a":1}')), { a: 1 });
+  const { procesarCotizacion } = await import("../modulos/cotizacion/servidor");
+  const req = new Request("https://x.cl/api/cotizacion", { method: "POST", body: "null", headers: { "Content-Type": "application/json", Origin: "https://x.cl" } });
+  const r = await procesarCotizacion(req, {} as never, { nombreSitio: "X", categorias: [{ id: "a", label: "A" }] } as never);
+  assert.equal(r.status, 400);
+  pasaron++;
+  console.log("  ok — cuerpo null, lista o enorme → 400 (v0.54)");
+})();
+
 console.log(`\n${pasaron} pruebas pasaron.`);

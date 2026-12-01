@@ -69,6 +69,7 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
     proveedores: config.proveedores,
     retencionDias,
     descriptorTarjeta: config.descriptorTarjeta ?? config.nombreSitio,
+    exigirFirmaMercadoPago: config.exigirFirmaMercadoPago,
     async prepararPedido(cuerpo, env, request) {
       const e = env as EnvPagoLibre;
       // Campo trampa: un bot lo llena. Se rechaza con un mensaje neutro.
@@ -77,10 +78,6 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
         throw new ErrorPedido("No se pudo preparar el pago.");
       }
       const ip = getClientIp(request);
-      const tope = config.rateLimit ?? { max: 5, ventanaSeg: 600 };
-      if (!(await checkRateLimit(e.REVIEWS_KV, `pagolibre-ip:${ip}`, tope.max, tope.ventanaSeg))) {
-        throw new ErrorPedido("Demasiados intentos. Espera unos minutos.");
-      }
       const v = validarPagoLibre(cuerpo, config);
       if (!v.ok) {
         throw new ErrorPedido("Revisa los campos marcados.", v.fieldErrors);
@@ -90,6 +87,11 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
       if (!t.success) {
         console.error("[pago-libre] Turnstile rechazó:", JSON.stringify(t.errorCodes ?? ["sin-codigo"]), "| largo de la clave:", (e.TURNSTILE_SECRET_KEY || "").length);
         throw new ErrorPedido("No pudimos comprobar que no eres un robot. Espera unos segundos y vuelve a intentarlo.");
+      }
+      // v0.54: el límite por IP va después de Turnstile (cada conteo es una escritura en KV).
+      const tope = config.rateLimit ?? { max: 5, ventanaSeg: 600 };
+      if (!(await checkRateLimit(e.REVIEWS_KV, `pagolibre-ip:${ip}`, tope.max, tope.ventanaSeg))) {
+        throw new ErrorPedido("Demasiados intentos. Espera unos minutos.");
       }
       const d = v.datos;
       // Transferencia: solo si el sitio la ofrece y el pago va por Flow. Si no, se ignora.
@@ -128,6 +130,10 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
       // Segunda barrera de idempotencia (además de la de `pago`).
       if (kv && (await kv.get(claveHecho(confirmacion.orden)))) return;
       const ahora = Date.now();
+      // v0.54: la clave del registro usa la fecha de CREACIÓN del pedido (fija), no la de
+      // ahora: si llegan dos confirmaciones a la vez, la segunda sobrescribe en vez de duplicar.
+      const creado = Date.parse(pedido.creado);
+      const marca = Number.isFinite(creado) ? creado : ahora;
       const registro: PagoLibreRegistrado = {
         orden: confirmacion.orden,
         fecha: new Date(ahora).toISOString(),
@@ -145,7 +151,7 @@ export function crearConfigPagoLibre(config: ConfigPagoLibre): ConfigPago {
       };
       const ttl = retencionDias * 86400;
       // Si KV falla, se lanza el error: `pago` responde 500 y el proveedor reintenta.
-      await kv?.put(claveRegistro(ahora, registro.orden), JSON.stringify(registro), { expirationTtl: ttl });
+      await kv?.put(claveRegistro(marca, registro.orden), JSON.stringify(registro), { expirationTtl: ttl });
       await kv?.put(claveHecho(registro.orden), "1", { expirationTtl: ttl });
 
       try {

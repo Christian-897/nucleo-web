@@ -1,3 +1,4 @@
+import { leerDecision } from "./consentimiento";
 /**
  * EVENTOS DE LA TIENDA para medir (navegador). El carrito y la compra los
  * emiten en `window`; cada herramienta de medición (Google Analytics, y más
@@ -66,9 +67,13 @@ function cola(): EventoTienda[] {
 function emitir(nombre: string, detalle: unknown): void {
   try {
     if (typeof window === "undefined" || typeof CustomEvent === "undefined") return;
-    const c = cola();
-    c.push({ nombre, detalle });
-    if (c.length > 20) c.splice(0, c.length - 20);
+    // v0.54: a la cola (que las herramientas leen al arrancar) solo entra lo que pasa
+    // DESPUÉS de aceptar. Lo anterior a la decisión no se envía nunca, ni al aceptar.
+    if (leerDecision()?.medicion === true) {
+      const c = cola();
+      c.push({ nombre, detalle });
+      if (c.length > 20) c.splice(0, c.length - 20);
+    }
     window.dispatchEvent(new CustomEvent(nombre, { detail: detalle }));
   } catch {
     // Medir nunca debe romper la compra.
