@@ -1,0 +1,44 @@
+---
+import { v } from "../lib/c";
+const enlaces = ["/", "/quienes-somos/", "/servicios/", "/portafolio/", "/resenas/", "/preguntas-frecuentes/", "/contacto/"];
+const actual = Astro.url.pathname.replace(/\/?$/, "/");
+---
+<header class="cabecera">
+  <div class="contenedor cabecera__fila">
+    <a class="cabecera__marca" href="/" aria-label="Novalis, ir al inicio">
+      <img src="/img/marca/logo.svg" alt="Novalis" width="524" height="126" />
+    </a>
+    <button class="cabecera__abrir" type="button" aria-expanded="false" aria-controls="menu-principal" data-menu-abrir>
+      <span class="sr">Abrir menú</span>
+      <span class="hamburguesa" aria-hidden="true"></span>
+    </button>
+    <nav class="menu" id="menu-principal" aria-label="Principal" data-menu>
+      <ul>
+        {enlaces.map((h, i) => (
+          <li><a href={h} aria-current={actual === h ? "page" : undefined} data-c={`menu.${i + 1}`}>{v(`menu.${i + 1}`)}</a></li>
+        ))}
+      </ul>
+      <div class="menu__botones">
+        <a class="boton boton--chico boton--borde" href="/pagar/"><span data-c="cabecera.pagar">{v("cabecera.pagar")}</span></a>
+        <a class="boton boton--chico" href="/cotiza/"><span data-c="cabecera.boton">{v("cabecera.boton")}</span></a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const boton = document.querySelector<HTMLButtonElement>("[data-menu-abrir]");
+  const menu = document.querySelector<HTMLElement>("[data-menu]");
+  if (boton && menu) {
+    const cerrar = () => {
+      boton.setAttribute("aria-expanded", "false");
+      menu.classList.remove("abierto");
+    };
+    boton.addEventListener("click", () => {
+      const abrir = boton.getAttribute("aria-expanded") !== "true";
+      boton.setAttribute("aria-expanded", String(abrir));
+      menu.classList.toggle("abierto", abrir);
+    });
+    document.addEventListener("keydown", (e) => e.key === "Escape" && cerrar());
+  }
+</script>
