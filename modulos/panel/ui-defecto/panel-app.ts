@@ -3193,7 +3193,8 @@ async function cargarResenasServicio(solo = false) {
       }
       const responder = botonChico(x.respuesta ? "Cambiar respuesta" : "Responder");
       responder.addEventListener("click", () => {
-        const caja = li.querySelector<HTMLElement>(".pa-resena__responder");
+        // v0.55.1: el cuadro de Editar usa el mismo estilo; no confundirlo con el de responder.
+        const caja = li.querySelector<HTMLElement>(".pa-resena__responder:not(.pa-resena__editar)");
         if (caja) return caja.querySelector("textarea")?.focus();
         const form = crear("div", "pa-resena__responder");
         const area = crear("textarea");
