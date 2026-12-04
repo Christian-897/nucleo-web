@@ -3004,7 +3004,8 @@ async function accionResena(cuerpo: Record<string, unknown>, boton: HTMLButtonEl
   if (siSeCerro(r.status)) return;
   if (!r.ok) {
     boton.disabled = false;
-    return avisar(r.datos.message || "No se pudo guardar.");
+    const errores = (r.datos as { errores?: Record<string, string> }).errores;
+    return avisar((errores && Object.values(errores)[0]) || r.datos.message || "No se pudo guardar.");
   }
   avisar(aviso);
   await cargarResenas();
@@ -3208,6 +3209,37 @@ async function cargarResenasServicio(solo = false) {
         area.focus();
       });
       botones.append(responder);
+      // v0.55: corregir faltas o completar el negocio sin volver a molestar al cliente.
+      const editar = botonChico("Editar");
+      editar.addEventListener("click", () => {
+        const caja = li.querySelector<HTMLElement>(".pa-resena__editar");
+        if (caja) return caja.querySelector("input")?.focus();
+        const form = crear("div", "pa-resena__responder pa-resena__editar");
+        const campo = (etiqueta: string, valor: string, max: number) => {
+          const l = crear("label", "pa-campo", etiqueta);
+          const i = crear("input");
+          i.value = valor;
+          i.maxLength = max;
+          l.append(i);
+          return { l, i };
+        };
+        const nombre = campo("Nombre que se publica", x.nombre, 40);
+        const negocio = campo("Negocio (opcional)", x.negocio, 80);
+        const area = crear("textarea");
+        area.rows = 5;
+        area.maxLength = 1000;
+        area.value = x.texto;
+        area.setAttribute("aria-label", `Texto de la reseña de ${x.nombre}`);
+        const nota = crear("p", "pa-tenue pa-chico", "Corrige faltas o completa el negocio. Las estrellas no se cambian.");
+        const guardar = botonChico("Guardar cambios", false);
+        guardar.addEventListener("click", () =>
+          void accionResena({ accion: "editar", id: x.id, nombre: nombre.i.value, negocio: negocio.i.value, texto: area.value }, guardar, "Reseña corregida.")
+        );
+        form.append(nombre.l, negocio.l, area, nota, guardar);
+        li.append(form);
+        nombre.i.focus();
+      });
+      botones.append(editar);
       const eliminar = botonChico("Eliminar");
       eliminar.addEventListener("click", () => {
         if (!confirm(`¿Eliminar la reseña de ${x.nombre}? Se borra todo (también su enlace) y no se puede deshacer.`)) return;

@@ -42,7 +42,7 @@ const nuevoToken = () => [...aleatorio(16)].map((x) => x.toString(16).padStart(2
 const nuevoId = () => [...aleatorio(12)].map((x) => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join("");
 
 /** Texto de una línea: sin saltos ni espacios de más. */
-const linea = (v: unknown, max: number) => normalizeInput(String(v ?? "")).trim().replace(/\s+/g, " ").slice(0, max);
+export const linea = (v: unknown, max: number) => normalizeInput(String(v ?? "")).trim().replace(/\s+/g, " ").slice(0, max);
 /** Texto largo: con saltos de línea, máximo uno en blanco seguido. */
 export const parrafo = (v: unknown) =>
   normalizeInput(String(v ?? ""), { allowNewlines: true }).replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();

@@ -184,6 +184,32 @@ async function run() {
     assert.equal(await leerPublicasServicio(env.REVIEWS_KV), null, "despublicada");
   });
 
+  await prueba("editar (v0.55): corrige nombre, negocio y texto; estrellas intactas; guarda el original sin publicarlo", async () => {
+    const { env } = entorno();
+    const cookie = await entrar(env);
+    const { enlace } = await json(await admin(env, cookie, { accion: "invitar", cliente: "Paola Castro" }));
+    const { i, t } = partes(enlace);
+    await resenas.formulario.onRequestPost({ env, request: req("/api/resenas", { cuerpo: { i, t, ...RESENA } }) });
+    await admin(env, cookie, { accion: "aprobar", id: i });
+    const malo = await admin(env, cookie, { accion: "editar", id: i, nombre: "P", negocio: "", texto: "corto" });
+    assert.equal(malo.status, 400);
+    const e = await json(malo);
+    assert.ok(e.errores.nombre && e.errores.texto);
+    const r = await admin(env, cookie, { accion: "editar", id: i, nombre: " Paola  C. ", negocio: "Muebles Taller Crea", texto: "Me encantó mi sitio, me sirvió para captar más clientes.", estrellas: 1 });
+    assert.equal(r.status, 200);
+    const pub = await leerPublicasServicio(env.REVIEWS_KV);
+    assert.equal(pub?.resenas[0].nombre, "Paola C.");
+    assert.equal(pub?.resenas[0].negocio, "Muebles Taller Crea");
+    assert.equal(pub?.resenas[0].texto, "Me encantó mi sitio, me sirvió para captar más clientes.");
+    assert.equal(pub?.resenas[0].estrellas, RESENA.estrellas, "las estrellas no se tocan");
+    assert.ok(!("original" in pub!.resenas[0]) && !("editada" in pub!.resenas[0]), "nada de la edición en lo público");
+    const guardada = JSON.parse((await env.REVIEWS_KV!.get(`rserv:r:${i}`))!);
+    assert.equal(guardada.original.texto, RESENA.texto, "el texto del cliente queda de respaldo");
+    await admin(env, cookie, { accion: "editar", id: i, nombre: "Paola C.", negocio: "Muebles Taller Crea", texto: "Otra corrección más del texto." });
+    const otra = JSON.parse((await env.REVIEWS_KV!.get(`rserv:r:${i}`))!);
+    assert.equal(otra.original.texto, RESENA.texto, "el respaldo es siempre el primero");
+  });
+
   await prueba("eliminar (retiro): borra la reseña y el enlace", async () => {
     const { env, datos } = entorno();
     const cookie = await entrar(env);

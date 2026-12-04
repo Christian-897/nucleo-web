@@ -828,6 +828,19 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
     ],
   },
   {
+    id: "editar-resena",
+    seccion: "resenas",
+    modo: "servicios",
+    titulo: "Corregir una reseña (faltas o negocio)",
+    palabras: ["editar reseña", "corregir reseña", "falta de ortografía", "tilde", "agregar negocio", "cambiar nombre reseña"],
+    requiere: '[data-tab="resenas"]:not([hidden])',
+    contenido: [
+      "Si el cliente escribió con faltas o no puso su negocio, lo corriges tú sin volver a pedirle nada.",
+      { pasos: ["En **Reseñas**, toca **Editar** en la reseña.", "Corrige el nombre, el negocio o el texto.", "Toca **Guardar cambios**. Si estaba publicada, el sitio se actualiza en segundos."] },
+      { nota: "Las estrellas no se pueden cambiar: son la opinión del cliente. Lo que escribió originalmente queda guardado como respaldo." },
+    ],
+  },
+  {
     id: "pedir-resena",
     seccion: "resenas",
     modo: "tienda",

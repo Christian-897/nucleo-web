@@ -36,6 +36,10 @@ export interface ResenaServicio {
   estado: EstadoResenaServicio;
   moderada?: string;
   respuesta?: { texto: string; fecha: string };
+  /** v0.55: fecha de la última corrección desde el panel (no se publica). */
+  editada?: string;
+  /** v0.55: lo que escribió el cliente antes de la primera corrección. Respaldo, no se publica ni se muestra. */
+  original?: { nombre: string; negocio: string; texto: string };
 }
 
 export interface ResenaServicioPublica {

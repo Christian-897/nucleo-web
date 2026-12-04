@@ -7,10 +7,16 @@
  *   POST { accion: "invitar", cliente, correo?, proyecto? }      → { enlace, correo }
  *        { accion: "aprobar" | "rechazar" | "eliminar", id }
  *        { accion: "responder", id, texto }                      (texto vacío = quitar la respuesta)
+ *        { accion: "editar", id, nombre, negocio, texto }         (v0.55: corregir nombre, negocio o texto;
+ *                                                                las estrellas no se cambian)
  *        { accion: "borrar-invitacion", id }
  *
  * "Eliminar" borra todo: la reseña y la invitación (el enlace deja de servir).
  * Es lo que se usa cuando un cliente pide retirar su reseña.
+ *
+ * "Editar" (v0.55) corrige faltas o completa el negocio sin volver a molestar
+ * al cliente. Lo que escribió originalmente queda guardado en silencio
+ * (`original`) la primera vez; no se publica ni se muestra.
  */
 import {
   CLAVE_INV,
@@ -23,11 +29,12 @@ import {
   recalcularPublicasServicio,
 } from "../resenas-servicio/almacen";
 import { LIMITES_RESENA_SERVICIO } from "../resenas-servicio/config";
-import { parrafo, type ResenasServicio } from "../resenas-servicio/servidor";
+import { linea as lineaTexto, parrafo, type ResenasServicio } from "../resenas-servicio/servidor";
+const linea = (v: unknown) => lineaTexto(v, 2000);
 import { type Ctx, exigirSesion, jsonResponse, leerJson } from "./http";
 
 const MAXIMO = 300;
-const ACCIONES = ["invitar", "aprobar", "rechazar", "eliminar", "responder", "borrar-invitacion"];
+const ACCIONES = ["invitar", "aprobar", "rechazar", "eliminar", "responder", "editar", "borrar-invitacion"];
 
 export function crearGestionResenasServicio(resenas: ResenasServicio) {
   async function get(ctx: Ctx): Promise<Response> {
@@ -89,6 +96,24 @@ export function crearGestionResenasServicio(resenas: ResenasServicio) {
     if (accion === "eliminar") {
       await kv.delete(CLAVE_RS(id));
       await kv.delete(CLAVE_INV(id));
+    } else if (accion === "editar") {
+      const L = LIMITES_RESENA_SERVICIO;
+      const nombre = linea(c!.nombre);
+      const negocio = linea(c!.negocio);
+      const texto = parrafo(c!.texto);
+      const errores: Record<string, string> = {};
+      if (nombre.length < 2 || nombre.length > L.nombre) errores.nombre = `El nombre va de 2 a ${L.nombre} caracteres.`;
+      if (negocio.length > L.negocio) errores.negocio = `El negocio puede tener hasta ${L.negocio} caracteres.`;
+      if (texto.length < 10 || texto.length > L.texto) errores.texto = `La reseña va de 10 a ${L.texto} caracteres.`;
+      if (Object.keys(errores).length) return jsonResponse(400, { message: "Revisa lo marcado.", errores });
+      if (nombre !== r.nombre || negocio !== r.negocio || texto !== r.texto) {
+        r.original ??= { nombre: r.nombre, negocio: r.negocio, texto: r.texto };
+        r.nombre = nombre;
+        r.negocio = negocio;
+        r.texto = texto;
+        r.editada = new Date().toISOString();
+        await guardarResenaServicio(kv, r);
+      }
     } else if (accion === "responder") {
       const texto = parrafo(c!.texto);
       if (texto.length > LIMITES_RESENA_SERVICIO.respuesta) {
