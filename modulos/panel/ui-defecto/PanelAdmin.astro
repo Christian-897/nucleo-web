@@ -1404,6 +1404,12 @@ const graficos = coloresGraficos.filter((x) => COLOR.test(x)).slice(0, 5).join("
   .pa-portada-ajustes p { flex-basis: 100%; margin: 0; }
   .pa-boton--icono { width: 34px; padding: 6px 0; }
   .pa-secciones { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pa-secciones--areas { display: grid; gap: 0; margin-bottom: 16px; border: 1px solid var(--pa-borde); border-radius: 14px; background: #fff; }
+  .pa-area { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start; padding: 10px 14px; }
+  .pa-area + .pa-area { border-top: 1px solid var(--pa-borde); }
+  .pa-area__titulo { font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pa-suave, #6b6b6b); padding-top: 7px; }
+  .pa-area__chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 640px) { .pa-area { grid-template-columns: 1fr; gap: 6px; } .pa-area__titulo { padding-top: 0; } }
   .pa-sitio { display: grid; gap: 12px; }
   .pa-sitio > h2, .pa-sitio > p { margin: 0; }
   .pa-sitio > p:empty { display: none; }

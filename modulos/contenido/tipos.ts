@@ -44,6 +44,8 @@ export interface Grupo {
   id: string;
   titulo: string;
   descripcion?: string;
+  /** Área del panel (ej. «Páginas»). Los grupos con la misma área se muestran juntos bajo ese título. */
+  area?: string;
 }
 
 export interface Esquema {

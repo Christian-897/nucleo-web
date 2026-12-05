@@ -76,19 +76,38 @@ export function crearVistaSitio(a: Ayudas) {
   function pintarGrupos() {
     if (!datos) return;
     const d = datos;
-    $("[data-sitio-grupos]").replaceChildren(
-      ...d.esquema.grupos.map((g) => {
-        const b = crear("button", "pa-chip", g.titulo);
-        b.type = "button";
-        b.setAttribute("aria-pressed", String(g.id === grupoActual));
-        b.addEventListener("click", () => {
-          if (g.id === grupoActual) return;
-          if (sucio && !confirm("Tienes cambios sin guardar en esta sección. ¿Salir igual?")) return;
-          grupoActual = g.id;
-          pintarGrupos();
-          pintarGrupo();
-        });
-        return b;
+    const chip = (g: (typeof d.esquema.grupos)[number]) => {
+      const b = crear("button", "pa-chip", g.titulo);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(g.id === grupoActual));
+      b.addEventListener("click", () => {
+        if (g.id === grupoActual) return;
+        if (sucio && !confirm("Tienes cambios sin guardar en esta sección. ¿Salir igual?")) return;
+        grupoActual = g.id;
+        pintarGrupos();
+        pintarGrupo();
+      });
+      return b;
+    };
+    const cont = $("[data-sitio-grupos]");
+    // Sin áreas: una sola fila de chips, como siempre.
+    if (!d.esquema.grupos.some((g) => g.area)) {
+      cont.classList.remove("pa-secciones--areas");
+      cont.replaceChildren(...d.esquema.grupos.map(chip));
+      return;
+    }
+    // Con áreas: una fila por área, con su título a la izquierda, en el orden en que aparecen.
+    const areas: string[] = [];
+    for (const g of d.esquema.grupos) if (!areas.includes(g.area ?? "Otros")) areas.push(g.area ?? "Otros");
+    cont.classList.add("pa-secciones--areas");
+    cont.replaceChildren(
+      ...areas.map((a) => {
+        const fila = crear("div", "pa-area");
+        fila.append(crear("span", "pa-area__titulo", a));
+        const chips = crear("div", "pa-area__chips");
+        chips.append(...d.esquema.grupos.filter((g) => (g.area ?? "Otros") === a).map(chip));
+        fila.append(chips);
+        return fila;
       })
     );
   }
