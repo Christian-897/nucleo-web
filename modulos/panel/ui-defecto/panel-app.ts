@@ -475,7 +475,7 @@ $<HTMLSelectElement>("[data-editor-categorias]").addEventListener("change", () =
 // ─── fotos de colores preparadas en el sitio (v0.38) ───
 
 const fraseFotos = (n: number, productosN?: number) =>
-  `Hay ${n} ${n === 1 ? "foto de color preparada" : "fotos de colores preparadas"}${productosN && productosN > 1 ? ` para ${productosN} productos` : productosN === 1 ? " para un producto" : ""}.`;
+  `Hay ${n} ${n === 1 ? "foto preparada" : "fotos preparadas"}${productosN && productosN > 1 ? ` para ${productosN} productos` : productosN === 1 ? " para un producto" : ""}.`;
 
 function pintarFotosSitioTodos() {
   const conFotos = productos.filter((p) => (p.fotosSitio ?? 0) > 0);

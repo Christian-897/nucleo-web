@@ -1317,6 +1317,29 @@ async function run() {
     assert.equal(aplicarFotosDelSitio(guardado, ajeno).cambios, 0);
   });
 
+  await prueba("fotos preparadas de opciones (v0.58): por id o por nombre, solo colores que vienen, nunca las subidas", () => {
+    const base = { id: "scr", nombre: "Scrunchie", precio: 1990, categoria: "x", tipo: "fisico" as const,
+      colores: [{ id: "rosa", nombre: "Rosa" }, { id: "negro", nombre: "Negro" }, { id: "rojo", nombre: "Rojo" }] };
+    const guardado = { ...base, opciones: [
+      { id: "tamano-s", nombre: "Tamaño s", precio: 1990, colores: ["rosa", "negro"] },
+      { id: "xl", nombre: "Tamaño XL", precio: 4990, foto: "/media/color-scr-aaaaaaaaaaaa", fotosColores: { rojo: "/media/color-scr-bbbbbbbbbbbb" } },
+    ] };
+    const sitio = { ...base, opciones: [
+      { id: "tamano-s", nombre: "Tamaño S", foto: "/img/o/s.webp", fotosColores: { rosa: "/img/o/s-rosa.webp", negro: "/img/o/s-negro.webp", rojo: "/img/o/s-rojo.webp" } },
+      { id: "tamano-xl", nombre: "Tamaño XL", foto: "/img/o/xl.webp", fotosColores: { rojo: "/img/o/xl-rojo.webp", rosa: "/img/o/xl-rosa.webp", malo: "/img/o/x.webp" } },
+    ] };
+    const r = aplicarFotosDelSitio(guardado, sitio);
+    const [s, xl] = r.producto.opciones!;
+    assert.equal(s.foto, "/img/o/s.webp");
+    assert.deepEqual(s.fotosColores, { rosa: "/img/o/s-rosa.webp", negro: "/img/o/s-negro.webp" }, "rojo no viene en S");
+    assert.equal(xl.foto, "/media/color-scr-aaaaaaaaaaaa", "por nombre, pero la subida no se toca");
+    assert.deepEqual(xl.fotosColores, { rojo: "/media/color-scr-bbbbbbbbbbbb", rosa: "/img/o/xl-rosa.webp" });
+    assert.equal(r.cambios, 4);
+    assert.equal(s.precio, 1990, "no cambia precios");
+    assert.equal(aplicarFotosDelSitio(r.producto, sitio).cambios, 0, "la segunda vez no hay nada nuevo");
+    assert.equal(guardado.opciones[0].hasOwnProperty("foto"), false, "no modifica el original");
+  });
+
   await prueba("fotos preparadas: el panel las cuenta y las pone (un producto o todos); sin sesión no", async () => {
     const delSitio = crearCatalogoEditable(
       [{ id: "funda", nombre: "Funda", precio: 14990, categoria: "fundas", tipo: "fisico", imagen: "/img/f.webp",

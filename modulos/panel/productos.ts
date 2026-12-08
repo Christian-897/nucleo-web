@@ -29,7 +29,8 @@ const FOTO_SITIO = /^\/img\/[a-zA-Z0-9/_.-]{1,150}$/;
 const subida = (f?: string) => typeof f === "string" && f.startsWith("/media/");
 
 /**
- * FOTOS DE COLORES DEL SITIO (v0.38). Cuando la tienda ya se editó en el
+ * FOTOS DE COLORES DEL SITIO (v0.38) y, desde v0.58, de las OPCIONES
+ * (foto de cada tamaño y de cada color en ese tamaño). Cuando la tienda ya se editó en el
  * panel, lo guardado manda y las fotos nuevas que trae el sitio (su JSON) no
  * se ven. Esto copia, color por color (mismo id), la foto y la miniatura del
  * sitio al producto guardado. Nunca toca una foto SUBIDA en el panel
@@ -39,24 +40,60 @@ export function aplicarFotosDelSitio(
   actual: ProductoCatalogo,
   delSitio: ProductoCatalogo | undefined
 ): { producto: ProductoCatalogo; cambios: number } {
-  if (!actual.colores?.length || !delSitio?.colores?.length) return { producto: actual, cambios: 0 };
+  if (!delSitio) return { producto: actual, cambios: 0 };
+  const fotoSitio = (f: unknown): f is string => typeof f === "string" && FOTO_SITIO.test(f) && !f.includes("..");
   let cambios = 0;
-  const colores = actual.colores.map((c) => {
-    const s = delSitio.colores!.find((x) => x.id === c.id);
-    if (!s) return c;
-    const nuevo = { ...c };
-    let cambio = false;
-    for (const k of ["foto", "mini"] as const) {
-      const delSitioK = s[k];
-      if (delSitioK && FOTO_SITIO.test(delSitioK) && !delSitioK.includes("..") && nuevo[k] !== delSitioK && !subida(nuevo[k])) {
-        nuevo[k] = delSitioK;
-        cambio = true;
+  let producto = actual;
+  if (actual.colores?.length && delSitio.colores?.length) {
+    let n = 0;
+    const colores = actual.colores.map((c) => {
+      const s = delSitio.colores!.find((x) => x.id === c.id);
+      if (!s) return c;
+      const nuevo = { ...c };
+      let cambio = false;
+      for (const k of ["foto", "mini"] as const) {
+        const delSitioK = s[k];
+        if (fotoSitio(delSitioK) && nuevo[k] !== delSitioK && !subida(nuevo[k])) {
+          nuevo[k] = delSitioK;
+          cambio = true;
+        }
       }
+      if (cambio) n++;
+      return nuevo;
+    });
+    if (n) {
+      producto = { ...producto, colores };
+      cambios += n;
     }
-    if (cambio) cambios++;
-    return nuevo;
-  });
-  return cambios ? { producto: { ...actual, colores }, cambios } : { producto: actual, cambios: 0 };
+  }
+  // Fotos de las opciones (v0.58): por opción (mismo id, o mismo nombre) y por color dentro de ella.
+  if (actual.opciones?.length && delSitio.opciones?.length) {
+    const clave = (o: { id: string; nombre: string }) => idOpcionDesdeNombre(o.nombre, new Set());
+    const colores = new Set((actual.colores ?? []).map((c) => c.id));
+    let n = 0;
+    const opciones = actual.opciones.map((o) => {
+      const s = delSitio.opciones!.find((x) => x.id === o.id) ?? delSitio.opciones!.find((x) => clave(x) === clave(o));
+      if (!s) return o;
+      const nueva: OpcionProducto = { ...o, ...(o.fotosColores ? { fotosColores: { ...o.fotosColores } } : {}) };
+      if (fotoSitio(s.foto) && nueva.foto !== s.foto && !subida(nueva.foto)) {
+        nueva.foto = s.foto;
+        n++;
+      }
+      for (const [c, f] of Object.entries(s.fotosColores ?? {})) {
+        if (!colores.has(c) || !colorEnOpcion(o, c) || !fotoSitio(f)) continue;
+        const ya = nueva.fotosColores?.[c];
+        if (ya === f || subida(ya)) continue;
+        nueva.fotosColores = { ...(nueva.fotosColores ?? {}), [c]: f };
+        n++;
+      }
+      return nueva;
+    });
+    if (n) {
+      producto = { ...producto, opciones };
+      cambios += n;
+    }
+  }
+  return { producto, cambios };
 }
 
 /**

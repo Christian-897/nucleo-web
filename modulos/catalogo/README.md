@@ -229,7 +229,9 @@ la del producto. El borde las pone en `data-opcion-foto` y
 panel: botón **Foto** en cada opción y en cada color dentro de **Unidades y
 fotos por color**; se suben con el mismo prefijo que las fotos de colores y
 se borran al quitarlas, al quitar el color o al borrar el producto. No
-requiere cambios en el sitio.
+requiere cambios en el sitio. Desde v0.58 el sitio puede prepararlas en su
+JSON (`opciones[].foto` y `opciones[].fotosColores` con fotos `/img/…`) y la
+clienta las pone con **Usar las fotos preparadas**.
 
 ### Subcategorías (v0.39)
 
