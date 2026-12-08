@@ -495,10 +495,24 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
     requiere: '[data-tab="productos"]:not([hidden])',
     contenido: [
       "Un producto puede tener **opciones**, por ejemplo **Mini · Mediano · XL**. En la ficha, el cliente elige primero el tamaño (el precio cambia si cada uno cuesta distinto) y después el color.",
-      { pasos: ["Ve a **Productos → Editar**.", "Abajo, en **Tamaños u otras opciones**, toca **+ Agregar opción** y escribe su nombre.", "Si ese tamaño cuesta distinto, escribe su **precio**; vacío = el precio del producto.", "Con colores, toca **Unidades por color** y escribe cuántas quedan de ese tamaño en cada color. Desmarca los colores en que no viene.", "Toca **Guardar cambios**."] },
+      { pasos: ["Ve a **Productos → Editar**.", "Abajo, en **Tamaños u otras opciones**, toca **+ Agregar opción** y escribe su nombre.", "Si ese tamaño cuesta distinto, escribe su **precio**; vacío = el precio del producto.", "Con colores, toca **Unidades y fotos por color** y escribe cuántas quedan de ese tamaño en cada color. Desmarca los colores en que no viene.", "Toca **Guardar cambios**."] },
       "Las unidades van **por combinación**: «3 XL en verde agua» y «0 Mini en verde agua» son independientes. Vacío = sin límite; **0 = agotado**. Cada venta descuenta solo de esa combinación y, si anulas el pedido, vuelve ahí.",
       "En **Se llama en la tienda** puedes cambiar «Tamaño» por otra palabra (por ejemplo «Material»). En las listas, si los tamaños tienen distinto precio, se ve «Desde $…».",
       { nota: "Si agregas colores nuevos, primero toca Guardar cambios y después carga sus unidades en cada opción." },
+    ],
+  },
+  {
+    id: "fotos-opcion",
+    seccion: "productos",
+    titulo: "Una foto distinta para cada tamaño (y para cada color en ese tamaño)",
+    palabras: ["foto por tamaño", "foto por talla", "foto del tamaño", "foto de la talla", "otra foto", "modelo", "niña", "mujer", "foto distinta", "cambiar foto al elegir", "foto por opción"],
+    requiere: '[data-tab="productos"]:not([hidden])',
+    contenido: [
+      "Cada tamaño puede mostrar **su propia foto** al elegirlo. Por ejemplo: en **XL** una mujer y en **S** una niña.",
+      { pasos: ["Ve a **Productos → Editar** y baja a **Tamaños u otras opciones**.", "En el tamaño que quieras, toca **Foto** y elige la foto.", "Si además quieres una foto de cada color en ese tamaño (la scrunchie roja en la niña), toca **Unidades y fotos por color** y, en cada color, toca **Foto**.", "Toca **Guardar cambios**."] },
+      "En la tienda: al tocar un tamaño se ve su foto. Al tocar un color se ve la foto de ese color **en ese tamaño**; si no le pusiste una, se ve la foto normal del color.",
+      "Para cambiar una foto toca **Cambiar foto**; para quitarla, **Quitar foto** (o **×** en un color).",
+      { nota: "No es obligatorio llenar todas: pon solo las que tengas. Las que falten usan la foto del color." },
     ],
   },
   {

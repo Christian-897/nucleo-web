@@ -15,7 +15,7 @@ import type { FuenteCatalogo } from "../catalogo/almacen";
 import { ID_VALIDO, MAXIMO_FOTOS } from "../catalogo/catalogo";
 import { productoDisponible, reponerStock, unidadesVendidas } from "../catalogo/stock";
 import { type ColorProducto, idColorDesdeNombre, idCompuesto, idConColor, MAXIMO_COLORES, tieneColores } from "../catalogo/colores";
-import { colorEnOpcion, idOpcionDesdeNombre, LARGO_TITULO_OPCIONES, MAXIMO_OPCIONES, type OpcionProducto, tieneOpciones } from "../catalogo/opciones";
+import { colorEnOpcion, fotosDeOpciones, idOpcionDesdeNombre, LARGO_TITULO_OPCIONES, MAXIMO_OPCIONES, type OpcionProducto, tieneOpciones } from "../catalogo/opciones";
 import { guardarAjustesFicha, obtenerAjustesFicha } from "../catalogo/ficha";
 import { guardarVistaListas, obtenerVistaListas } from "../catalogo/vista-listas";
 import type { ProductoCatalogo } from "../catalogo/tipos";
@@ -185,6 +185,10 @@ export interface EntradaOpcion {
   disponible: number | null;
   /** Con colores: por cada color, unidades (null = sin límite) o "no" (no viene en esta opción). */
   colores: Record<string, number | null | "no">;
+  /** (v0.57) Foto de la opción (null = sin foto). */
+  foto: string | null;
+  /** (v0.57) Foto de cada color en esta opción (solo los que vienen). */
+  fotosColores: Record<string, string>;
 }
 
 const unidades = (v: unknown): number | null | false => {
@@ -205,6 +209,11 @@ export function validarOpciones(
   const titulo = (typeof o.titulo === "string" ? normalizeInput(o.titulo).trim() : "").slice(0, LARGO_TITULO_OPCIONES) || "Tamaño";
   const colores = new Set((actual.colores ?? []).map((c) => c.id));
   const idsActuales = new Set((actual.opciones ?? []).map((x) => x.id));
+  // Fotos (v0.57): las que el producto YA tiene o recién subidas para ESTE producto (mismo prefijo que los colores).
+  const propias = new Set([...fotosDeColores(actual), ...fotosDeOpciones(actual)]);
+  const prefijo = `/media/${prefijoFotoColor(actual.id)}`;
+  const recienSubida = (f: string) => direccionMediaValida(f) && f.startsWith(prefijo) && /^[0-9a-f]{12}$/.test(f.slice(prefijo.length));
+  const fotoValida = (f: unknown): f is string => typeof f === "string" && (propias.has(f) || recienSubida(f));
   const nombres = new Set<string>();
   const salida: EntradaOpcion[] = [];
   for (const [i, x] of lista.entries()) {
@@ -234,7 +243,21 @@ export function validarOpciones(
       }
     }
     if (colores.size && Object.values(porColor).every((v) => v === "no")) return { ok: false, motivo: `«${nombre}» tiene que venir en al menos un color.` };
-    salida.push({ id: typeof c.id === "string" && idsActuales.has(c.id) ? c.id : undefined, nombre, precio, disponible, colores: porColor });
+    let foto: string | null = null;
+    if (c.foto !== null && c.foto !== undefined && c.foto !== "") {
+      if (!fotoValida(c.foto)) return { ok: false, motivo: `La foto de «${nombre}» no es válida. Vuelve a subirla.` };
+      foto = c.foto;
+    }
+    const fotosColores: Record<string, string> = {};
+    const crudoFotos = (c.fotosColores && typeof c.fotosColores === "object" ? c.fotosColores : {}) as Record<string, unknown>;
+    for (const [idColor, f] of Object.entries(crudoFotos)) {
+      if (f === null || f === undefined || f === "") continue;
+      // Solo colores del producto que vienen en esta opción.
+      if (!colores.has(idColor) || porColor[idColor] === "no") continue;
+      if (!fotoValida(f)) return { ok: false, motivo: `La foto de «${nombre}» en el color «${actual.colores!.find((k) => k.id === idColor)?.nombre}» no es válida. Vuelve a subirla.` };
+      fotosColores[idColor] = f;
+    }
+    salida.push({ id: typeof c.id === "string" && idsActuales.has(c.id) ? c.id : undefined, nombre, precio, disponible, colores: porColor, foto, fotosColores });
   }
   return { ok: true, opciones: salida, titulo };
 }
@@ -260,6 +283,10 @@ export function limpiarOpcionesDeColores(p: ProductoCatalogo): void {
     if (n.stockColores) {
       n.stockColores = Object.fromEntries(Object.entries(n.stockColores).filter(([c]) => colores.has(c)));
       if (!Object.keys(n.stockColores).length) delete n.stockColores;
+    }
+    if (n.fotosColores) {
+      n.fotosColores = Object.fromEntries(Object.entries(n.fotosColores).filter(([c]) => colores.has(c)));
+      if (!Object.keys(n.fotosColores).length) delete n.fotosColores;
     }
     salida.push(n);
   }
@@ -403,6 +430,8 @@ export function crearGestionProductos(catalogo: FuenteCatalogo, config: ConfigPa
           disponible: conColores || o.stock === undefined ? null : Number((await productoDisponible(vigente, ctx.env, k))?.stock ?? 0),
           vendidos: conColores || o.stock === undefined ? null : await unidadesVendidas(ctx.env, k),
           colores: porColor,
+          foto: o.foto ?? null,
+          fotosColores: o.fotosColores ?? {},
         });
       }
       productos.push({
@@ -501,7 +530,7 @@ export function crearGestionProductos(catalogo: FuenteCatalogo, config: ConfigPa
     if (!r.ok) return jsonResponse(400, { message: r.motivo || "No se pudo eliminar." });
     // Las fotos se borran DESPUÉS de sacar el producto: si algo falla a mitad,
     // nunca queda un producto apuntando a una foto que no existe.
-    for (const f of [...fotosDe(quitado), ...fotosDeColores(quitado)]) await borrarFoto(ctx.env, f);
+    for (const f of [...fotosDe(quitado), ...fotosDeColores(quitado), ...fotosDeOpciones(quitado)]) await borrarFoto(ctx.env, f);
     await reponerStock(ctx.env, id);
     for (const c of quitado.colores ?? []) await reponerStock(ctx.env, idConColor(id, c.id));
     return jsonResponse(200, { ok: true });
@@ -599,7 +628,7 @@ export function crearGestionProductos(catalogo: FuenteCatalogo, config: ConfigPa
     const r = await catalogo.guardar(ctx.env, lista);
     if (!r.ok) return jsonResponse(400, { message: r.motivo || "No se pudieron guardar los colores." });
     for (const k of reponer) await reponerStock(ctx.env, k);
-    const enUso = new Set(fotosDeColores(producto));
+    const enUso = new Set([...fotosDeColores(producto), ...fotosDeOpciones(producto)]);
     for (const c of quitados) {
       await reponerStock(ctx.env, idConColor(id, c.id));
       for (const f of [c.foto, c.mini]) if (f && !enUso.has(f)) await borrarFoto(ctx.env, f);
@@ -609,6 +638,8 @@ export function crearGestionProductos(catalogo: FuenteCatalogo, config: ConfigPa
       if (quitados.includes(c)) continue;
       for (const f of [c.foto, c.mini]) if (f && !enUso.has(f)) await borrarFoto(ctx.env, f);
     }
+    // Fotos de opciones de colores que se quitaron (v0.57).
+    for (const f of fotosDeOpciones(actual)) if (!enUso.has(f)) await borrarFoto(ctx.env, f);
     return jsonResponse(200, { ok: true, producto });
   }
 
@@ -638,7 +669,8 @@ export function crearGestionProductos(catalogo: FuenteCatalogo, config: ConfigPa
       const previa = e.id ? actual.opciones?.find((x) => x.id === e.id) : undefined;
       const idOp = e.id ?? idOpcionDesdeNombre(e.nombre, usados);
       usados.add(idOp);
-      const o: OpcionProducto = { id: idOp, nombre: e.nombre, ...(e.precio !== null ? { precio: e.precio } : {}) };
+      const o: OpcionProducto = { id: idOp, nombre: e.nombre, ...(e.precio !== null ? { precio: e.precio } : {}), ...(e.foto ? { foto: e.foto } : {}) };
+      if (conColores && Object.keys(e.fotosColores).length) o.fotosColores = e.fotosColores;
       if (conColores) {
         const vienen = Object.entries(e.colores).filter(([, u]) => u !== "no").map(([c]) => c);
         if (vienen.length < actual.colores!.length) o.colores = actual.colores!.map((c) => c.id).filter((c) => vienen.includes(c));
@@ -684,6 +716,9 @@ export function crearGestionProductos(catalogo: FuenteCatalogo, config: ConfigPa
         if (!sigue || (c && !colorEnOpcion(sigue, c))) await reponerStock(ctx.env, idCompuesto(id, c, o.id));
       }
     }
+    // Fotos de opciones quitadas o reemplazadas (v0.57), DESPUÉS de guardar.
+    const enUso = new Set([...fotosDeColores(producto), ...fotosDeOpciones(producto)]);
+    for (const f of fotosDeOpciones(actual)) if (!enUso.has(f)) await borrarFoto(ctx.env, f);
     return jsonResponse(200, { ok: true, producto });
   }
 
@@ -813,7 +848,7 @@ export function crearGestionProductos(catalogo: FuenteCatalogo, config: ConfigPa
     if (i < 0) return jsonResponse(404, { message: "Ese producto ya no existe. Recarga la página." });
     if (paraColor) {
       // Foto de un color: se guarda y se devuelve; queda puesta al guardar los colores.
-      if (fotosDeColores(lista[i]).length >= MAXIMO_COLORES * 2 + 40) {
+      if (fotosDeColores(lista[i]).length + fotosDeOpciones(lista[i]).length >= MAXIMO_COLORES * 2 + 400) {
         return jsonResponse(400, { message: "Este producto ya tiene demasiadas fotos de colores." });
       }
       const g = await guardarFoto(ctx.env, `color-${id}`, datos, tipo);

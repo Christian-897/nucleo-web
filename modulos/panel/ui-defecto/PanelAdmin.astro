@@ -922,7 +922,7 @@ const graficos = coloresGraficos.filter((x) => COLOR.test(x)).slice(0, 5).join("
           <h3 id="pa-opciones-titulo" class="pa-subtitulo">Tamaños u otras opciones <span class="pa-tenue" data-opciones-cuenta></span></h3>
           <label class="pa-campo pa-campo--fila">Se llama en la tienda<input data-opciones-titulo maxlength="20" placeholder="Tamaño" /></label>
         </div>
-        <p class="pa-tenue pa-chico">Opcional. Por ejemplo <strong>Mini · Mediano · XL</strong>. Cada opción puede tener <strong>su propio precio</strong> (vacío = el del producto). Si el producto tiene colores, las unidades van <strong>por color dentro de cada opción</strong> y puedes marcar los colores en que no viene. Vacío = sin límite; 0 = agotado.</p>
+        <p class="pa-tenue pa-chico">Opcional. Por ejemplo <strong>Mini · Mediano · XL</strong>. Cada opción puede tener <strong>su propio precio</strong> (vacío = el del producto). Si el producto tiene colores, las unidades van <strong>por color dentro de cada opción</strong> y puedes marcar los colores en que no viene. Vacío = sin límite; 0 = agotado. Con <strong>Foto</strong>, cada opción muestra su propia foto al elegirla, y puedes poner una foto por color dentro de cada opción.</p>
         <ul class="pa-opprod__lista" data-opciones-lista></ul>
         <button type="button" class="pa-boton pa-boton--suave" data-opciones-agregar>+ Agregar opción</button>
         <p class="pa-tenue pa-chico" data-opciones-nota hidden>Los colores nuevos aparecen aquí después de guardar.</p>
@@ -1391,6 +1391,10 @@ const graficos = coloresGraficos.filter((x) => COLOR.test(x)).slice(0, 5).join("
   .pa-opprod__color span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pa-opprod__color input[type="text"] { width: 72px; padding: 4px 6px; border: 1px solid var(--pa-borde, #eadde3); border-radius: 6px; font: inherit; }
   .pa-opprod__color--no { opacity: .55; }
+  .pa-opprod__color { flex-wrap: wrap; }
+  .pa-opprod__foto { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+  .pa-opprod__fotocolor { display: flex; align-items: center; gap: 6px; flex-basis: 100%; padding-left: 26px; }
+  .pa-opprod__fotocolor img { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; }
   .pa-subcats { border: 1px solid var(--pa-borde, #eadde3); border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; display: grid; gap: 8px; }
   .pa-subcats legend { font-weight: 700; padding: 0 4px; }
   .pa-subcats__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

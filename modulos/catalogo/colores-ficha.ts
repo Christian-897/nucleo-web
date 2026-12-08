@@ -12,12 +12,15 @@
  *   [data-lupa]               abre la foto en pantalla completa (también tocar la foto)
  *   [data-opciones-lista]     (v0.40) la <ul> con los botones [data-opcion] (tamaños, materiales…)
  *   [data-opcion-elegida]     donde va el nombre de la opción elegida
+ *                             (v0.57) data-opcion-foto y data-opcion-fotos="color=/media/…|…":
+ *                             fotos de la opción y de cada color en ella (ver fotoDeOpcion)
  *   [data-ficha~="precio"]    el precio (cambia con la opción)
  *
  * Todo texto se escribe con textContent. La disponibilidad real la confirma
  * igual el servidor al pagar: esto solo informa.
  */
 import { consultarStock, consultarStockColores } from "./cliente";
+import { fotoDeOpcion } from "./opciones";
 
 const MOVIL = "(max-width: 760px)";
 const POCO_STOCK = 3;
@@ -121,6 +124,8 @@ export function iniciarColores() {
   let abierto = false;
   let color: HTMLButtonElement | undefined;
   let opcion: HTMLButtonElement | undefined;
+  /** Lo último que tocó la persona: decide si manda la foto de la opción o la del color (v0.57). */
+  let ultimo: "color" | "opcion" | null = null;
 
   const colorId = (b?: HTMLButtonElement) => (b?.dataset.color ? b.dataset.color.split("~")[1] : undefined);
   const permitido = (b: HTMLButtonElement, op = opcion) => {
@@ -168,12 +173,28 @@ export function iniciarColores() {
     }
   }
 
+  /** Fotos de la opción leídas de sus atributos (v0.57). */
+  function fotosOpcion(op?: HTMLButtonElement) {
+    if (!op) return undefined;
+    const fotosColores: Record<string, string> = {};
+    for (const par of (op.dataset.opcionFotos || "").split("|")) {
+      const i = par.indexOf("=");
+      if (i > 0) fotosColores[par.slice(0, i)] = par.slice(i + 1);
+    }
+    return { foto: op.dataset.opcionFoto || undefined, fotosColores };
+  }
+
+  function fotoElegida(): string | undefined {
+    const c = colorId(color);
+    return fotoDeOpcion(fotosOpcion(opcion), c ? { id: c, foto: color?.dataset.colorFoto || undefined } : undefined, ultimo);
+  }
+
   function actualizar(actualizarUrl = true) {
     const nombres = [nombreBase, opcion?.dataset.opcionNombre, color?.dataset.colorNombre].filter(Boolean).join(" · ");
     if (elegidoEl) elegidoEl.textContent = color?.dataset.colorNombre || "";
     if (elegidoOpEl) elegidoOpEl.textContent = opcion?.dataset.opcionNombre || "";
     if (principal) {
-      const foto = color?.dataset.colorFoto || fotoBase;
+      const foto = fotoElegida() || fotoBase;
       if (foto && principal.getAttribute("src") !== foto) {
         principal.src = foto;
         principal.removeAttribute("srcset");
@@ -218,12 +239,14 @@ export function iniciarColores() {
     b.addEventListener("click", () => {
       if (b.getAttribute("aria-disabled") === "true") return;
       color = b;
+      ultimo = "color";
       actualizar();
     })
   );
   botonesOp.forEach((o) =>
     o.addEventListener("click", () => {
       opcion = o;
+      ultimo = "opcion";
       color = colorPara(o, color);
       marcar();
       actualizar();

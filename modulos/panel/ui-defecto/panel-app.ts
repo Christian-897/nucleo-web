@@ -62,6 +62,9 @@ interface OpcionPanel {
   disponible: number | null;
   vendidos: number | null;
   colores: Record<string, { disponible: number | null; vendidos: number | null } | "no">;
+  /** (v0.57) Foto de la opción y de cada color en ella. */
+  foto?: string | null;
+  fotosColores?: Record<string, string>;
 }
 interface ColorPanel {
   id: string;
@@ -817,6 +820,28 @@ formProducto().addEventListener("submit", async (e) => {
     // 4) Opciones (tamaños…): solo si algo cambió. Van después de los colores porque usan sus ids.
     if (firmaOpciones() !== opcionesOriginal) {
       const errorO = $("[data-error-opciones]");
+      // Fotos nuevas de las opciones (v0.57): se suben primero, como las de los colores.
+      const porSubir = opcionesEditor.flatMap((o) => [
+        ...(o.archivoFoto ? [{ o, color: undefined as string | undefined, archivo: o.archivoFoto }] : []),
+        ...Object.entries(o.archivos).map(([color, archivo]) => ({ o, color: color as string | undefined, archivo })),
+      ]);
+      for (const [n, x] of porSubir.entries()) {
+        errorO.textContent = `Subiendo foto ${n + 1} de ${porSubir.length}…`;
+        const subida = await subirFotoColor(id, x.archivo);
+        if (siSeCerro(subida.status)) return;
+        if (!subida.ok) {
+          errorO.textContent = `${subida.datos.message || "Una foto no se pudo subir."} Revisa y vuelve a Guardar cambios.`;
+          return;
+        }
+        if (x.color === undefined) {
+          x.o.foto = subida.datos.imagen;
+          delete x.o.archivoFoto;
+        } else {
+          x.o.fotosColores[x.color] = subida.datos.imagen;
+          delete x.o.archivos[x.color];
+        }
+      }
+      errorO.textContent = "";
       const ro = await enviar<{ producto: Producto }>(`${API}/productos`, {
         accion: "opciones",
         id,
@@ -827,6 +852,8 @@ formProducto().addEventListener("submit", async (e) => {
           precio: o.precio.trim() === "" ? null : o.precio.trim(),
           disponible: o.disponible.trim() === "" ? null : Number(o.disponible),
           colores: Object.fromEntries(Object.entries(o.colores).map(([c, v]) => [c, v === "no" ? "no" : v.trim() === "" ? null : Number(v)])),
+          foto: o.foto || null,
+          fotosColores: o.fotosColores,
         })),
       });
       if (siSeCerro(ro.status)) return;
@@ -1032,6 +1059,25 @@ interface OpcionEditor {
   /** Por id de color: unidades ("" = sin límite) o "no" (no viene). */
   colores: Record<string, string>;
   abierto: boolean;
+  /** (v0.57) Foto de la opción ("" = sin foto) y la nueva por subir. */
+  foto: string;
+  archivoFoto?: File;
+  vistaFoto?: string;
+  /** (v0.57) Foto de cada color en esta opción, y las nuevas por subir. */
+  fotosColores: Record<string, string>;
+  archivos: Record<string, File>;
+  vistas: Record<string, string>;
+}
+
+/** Foto grande para una opción (misma medida que la foto de un color). */
+async function prepararFotoOpcion(f: File): Promise<{ archivo: File; vista: string } | null> {
+  try {
+    const archivo = await reducirFoto(f, 1200, 400 * 1024, "libre");
+    return { archivo, vista: URL.createObjectURL(archivo) };
+  } catch {
+    $("[data-error-opciones]").textContent = `No pudimos usar «${f.name}». Usa fotos JPG, PNG o WebP.`;
+    return null;
+  }
 }
 let opcionesEditor: OpcionEditor[] = [];
 let opcionesOriginal = "";
@@ -1040,7 +1086,15 @@ const coloresGuardados = () => coloresEditor.filter((c) => c.id) as (ColorEditor
 function firmaOpciones(): string {
   return JSON.stringify({
     t: $<HTMLInputElement>("[data-opciones-titulo]").value.trim(),
-    o: opcionesEditor.map((o) => [o.id ?? "", o.nombre.trim(), o.precio.trim(), o.disponible.trim(), coloresGuardados().map((c) => o.colores[c.id] ?? "")]),
+    o: opcionesEditor.map((o) => [
+      o.id ?? "",
+      o.nombre.trim(),
+      o.precio.trim(),
+      o.disponible.trim(),
+      coloresGuardados().map((c) => o.colores[c.id] ?? ""),
+      o.archivoFoto ? "nueva" : o.foto,
+      coloresGuardados().map((c) => (o.archivos[c.id] ? "nueva" : o.fotosColores[c.id] ?? "")),
+    ]),
   });
 }
 
@@ -1054,6 +1108,10 @@ function abrirOpciones(p: Producto | null) {
     disponible: o.disponible === null ? "" : String(o.disponible),
     colores: Object.fromEntries(Object.entries(o.colores).map(([c, v]) => [c, v === "no" ? "no" : v.disponible === null ? "" : String(v.disponible)])),
     abierto: false,
+    foto: o.foto ?? "",
+    fotosColores: { ...(o.fotosColores ?? {}) },
+    archivos: {},
+    vistas: {},
   }));
   pintarOpciones();
   pintarColores();
@@ -1093,9 +1151,45 @@ function pintarOpciones() {
         opcionesEditor.splice(i + d, 0, x);
         pintarOpciones();
       };
+      // Foto de la opción (v0.57): se ve al tocar esta opción en la tienda.
+      const fotoActual = o.vistaFoto || o.foto;
+      if (fotoActual) {
+        const mini = crear("img", "pa-opprod__foto");
+        mini.src = fotoActual;
+        mini.alt = `Foto de ${o.nombre || "esta opción"}`;
+        cabeza.append(mini);
+      }
+      const subir = crear("label", "pa-boton pa-boton--suave pa-boton--chico pa-archivo", fotoActual ? "Cambiar foto" : "Foto");
+      subir.title = `Foto que se muestra al elegir ${o.nombre || "esta opción"}`;
+      const archivoOp = crear("input");
+      archivoOp.type = "file";
+      archivoOp.accept = "image/jpeg,image/png,image/webp";
+      archivoOp.setAttribute("data-opcion-foto", "");
+      archivoOp.addEventListener("change", async () => {
+        const f = archivoOp.files?.[0];
+        archivoOp.value = "";
+        if (!f) return;
+        const listo = await prepararFotoOpcion(f);
+        if (!listo) return;
+        if (o.vistaFoto) URL.revokeObjectURL(o.vistaFoto);
+        o.archivoFoto = listo.archivo;
+        o.vistaFoto = listo.vista;
+        pintarOpciones();
+      });
+      subir.append(archivoOp);
+      cabeza.append(subir);
+      if (fotoActual) {
+        cabeza.append(boton("Quitar foto", `Quitar la foto de ${o.nombre}`, () => {
+          if (o.vistaFoto) URL.revokeObjectURL(o.vistaFoto);
+          delete o.archivoFoto;
+          delete o.vistaFoto;
+          o.foto = "";
+          pintarOpciones();
+        }));
+      }
       if (conColores) {
         const vienen = colores.filter((c) => (o.colores[c.id] ?? "") !== "no").length;
-        cabeza.append(boton(`${o.abierto ? "▴" : "▾"} Unidades por color (${vienen} de ${colores.length})`, `Unidades por color de ${o.nombre}`, () => {
+        cabeza.append(boton(`${o.abierto ? "▴" : "▾"} Unidades y fotos por color (${vienen} de ${colores.length})`, `Unidades y fotos por color de ${o.nombre}`, () => {
           o.abierto = !o.abierto;
           pintarOpciones();
         }));
@@ -1116,7 +1210,7 @@ function pintarOpciones() {
         for (const c of colores) {
           const valor = o.colores[c.id] ?? "";
           const no = valor === "no";
-          const fila = crear("label", `pa-opprod__color${no ? " pa-opprod__color--no" : ""}`);
+          const fila = crear("div", `pa-opprod__color${no ? " pa-opprod__color--no" : ""}`);
           const viene = crear("input");
           viene.type = "checkbox";
           viene.checked = !no;
@@ -1137,6 +1231,46 @@ function pintarOpciones() {
             pintarOpciones();
           });
           fila.append(viene, img, crear("span", "", c.nombre), u);
+          // Foto de este color en esta opción (v0.57): p. ej. la scrunchie roja en la talla S.
+          if (!no) {
+            const vista = o.vistas[c.id] || o.fotosColores[c.id];
+            const fotoFila = crear("div", "pa-opprod__fotocolor");
+            if (vista) {
+              const f = crear("img");
+              f.src = vista;
+              f.alt = `${c.nombre} en ${o.nombre}`;
+              fotoFila.append(f);
+            }
+            const sube = crear("label", "pa-boton pa-boton--suave pa-boton--chico pa-archivo", vista ? "Cambiar" : "Foto");
+            sube.title = `Foto de ${c.nombre} en ${o.nombre || "esta opción"}`;
+            const arch = crear("input");
+            arch.type = "file";
+            arch.accept = "image/jpeg,image/png,image/webp";
+            arch.setAttribute("aria-label", `Foto de ${c.nombre} en ${o.nombre}`);
+            arch.addEventListener("change", async () => {
+              const archivo = arch.files?.[0];
+              arch.value = "";
+              if (!archivo) return;
+              const listo = await prepararFotoOpcion(archivo);
+              if (!listo) return;
+              if (o.vistas[c.id]) URL.revokeObjectURL(o.vistas[c.id]);
+              o.archivos[c.id] = listo.archivo;
+              o.vistas[c.id] = listo.vista;
+              pintarOpciones();
+            });
+            sube.append(arch);
+            fotoFila.append(sube);
+            if (vista) {
+              fotoFila.append(boton("×", `Quitar la foto de ${c.nombre} en ${o.nombre}`, () => {
+                if (o.vistas[c.id]) URL.revokeObjectURL(o.vistas[c.id]);
+                delete o.vistas[c.id];
+                delete o.archivos[c.id];
+                delete o.fotosColores[c.id];
+                pintarOpciones();
+              }));
+            }
+            fila.append(fotoFila);
+          }
           grilla.append(fila);
         }
         const todos = crear("div", "pa-opprod__cabeza");
@@ -1161,7 +1295,7 @@ function pintarOpciones() {
 }
 
 $("[data-opciones-agregar]").addEventListener("click", () => {
-  opcionesEditor.push({ nombre: "", precio: "", disponible: "", colores: {}, abierto: false });
+  opcionesEditor.push({ nombre: "", precio: "", disponible: "", colores: {}, abierto: false, foto: "", fotosColores: {}, archivos: {}, vistas: {} });
   pintarOpciones();
   pintarColores();
   $$<HTMLElement>("[data-opciones-lista] .pa-opprod__fila").at(-1)?.querySelector("input")?.focus();

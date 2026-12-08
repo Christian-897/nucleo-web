@@ -6,7 +6,10 @@
  *  - cada opción puede tener SU PRECIO (si no, el del producto);
  *  - cada opción puede venir solo en ALGUNOS colores;
  *  - las unidades van por COMBINACIÓN: «quedan 3 XL en verde agua» y
- *    «ya no quedan Mini en verde agua» son independientes.
+ *    «ya no quedan Mini en verde agua» son independientes;
+ *  - (v0.57) cada opción puede tener SU FOTO (p. ej. XL en una mujer, S en
+ *    una niña) y una foto por color en esa opción (la scrunchie roja en la
+ *    niña). Ver `fotoDeOpcion`.
  *
  * Cómo viaja: el id de la línea del carrito es `prod~color~opcion`
  * (`scrunchie~verde-agua~xl`), o `prod~~opcion` si el producto no tiene
@@ -34,6 +37,36 @@ export interface OpcionProducto {
   stock?: number;
   /** Unidades por color de esta opción (id de color → unidades). Un color sin número = sin límite. */
   stockColores?: Record<string, number>;
+  /** (v0.57) Foto de esta opción, para cuando se elige la opción. */
+  foto?: string;
+  /** (v0.57) Foto de cada color EN esta opción (id de color → foto). Manda sobre la foto del color. */
+  fotosColores?: Record<string, string>;
+}
+
+const RUTA_FOTO = /^\/(media|img)\/[a-zA-Z0-9/_.-]{1,150}$/;
+/** Dirección de foto aceptable (del panel o del propio sitio). */
+export const rutaFotoValida = (f: unknown): f is string => typeof f === "string" && RUTA_FOTO.test(f) && !f.includes("..");
+
+/** Todas las fotos de las opciones de un producto (para no borrarlas y para borrarlas al quitar). */
+export function fotosDeOpciones(p: Pick<ProductoCatalogo, "opciones">): string[] {
+  return (p.opciones ?? []).flatMap((o) => [...(o.foto ? [o.foto] : []), ...Object.values(o.fotosColores ?? {})]);
+}
+
+/**
+ * Foto a mostrar (v0.57). En orden:
+ *  1. la foto de ese color en esa opción;
+ *  2. si lo último que se tocó fue la opción, la foto de la opción;
+ *  3. la foto del color; 4. la de la opción. undefined = la del producto.
+ */
+export function fotoDeOpcion(
+  o: Pick<OpcionProducto, "foto" | "fotosColores"> | undefined,
+  color: { id: string; foto?: string } | undefined,
+  ultimo: "color" | "opcion" | null = null
+): string | undefined {
+  const deAmbos = o && color ? o.fotosColores?.[color.id] : undefined;
+  if (deAmbos) return deAmbos;
+  if (ultimo === "opcion" && o?.foto) return o.foto;
+  return color?.foto ?? o?.foto;
 }
 
 export function tieneOpciones(p: Pick<ProductoCatalogo, "opciones">): boolean {
@@ -103,6 +136,13 @@ export function problemaOpciones(p: Pick<ProductoCatalogo, "opciones" | "tituloO
       if (!o.stockColores || typeof o.stockColores !== "object" || Array.isArray(o.stockColores)) return `la opción "${o.id}" tiene unidades por color inválidas`;
       for (const [c, n] of Object.entries(o.stockColores)) {
         if (!colores.has(c) || !entero(n)) return `la opción "${o.id}" tiene unidades inválidas para "${c}"`;
+      }
+    }
+    if (o.foto !== undefined && !rutaFotoValida(o.foto)) return `la opción "${o.id}" tiene una foto inválida`;
+    if (o.fotosColores !== undefined) {
+      if (!o.fotosColores || typeof o.fotosColores !== "object" || Array.isArray(o.fotosColores)) return `la opción "${o.id}" tiene fotos por color inválidas`;
+      for (const [c, f] of Object.entries(o.fotosColores)) {
+        if (!colores.has(c) || !rutaFotoValida(f)) return `la opción "${o.id}" tiene una foto inválida para "${c}"`;
       }
     }
   }

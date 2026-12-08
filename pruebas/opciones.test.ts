@@ -10,9 +10,9 @@ import { fuenteCarrito } from "../modulos/catalogo/stock";
 import { validarCarrito } from "../modulos/carrito/servidor";
 import { crearEndpointStock } from "../modulos/catalogo/endpoint";
 import { idCompuesto, partirId } from "../modulos/catalogo/colores";
-import { problemaOpciones, rangoDePrecios } from "../modulos/catalogo/opciones";
+import { fotoDeOpcion, fotosDeOpciones, problemaOpciones, rangoDePrecios } from "../modulos/catalogo/opciones";
 import { htmlOpciones } from "../modulos/catalogo/borde";
-import { validarOpciones } from "../modulos/panel/productos";
+import { limpiarOpcionesDeColores, prefijoFotoColor, validarOpciones } from "../modulos/panel/productos";
 import type { ProductoCatalogo } from "../modulos/catalogo/tipos";
 
 let pasaron = 0;
@@ -141,7 +141,7 @@ async function run() {
   await prueba("panel: valida nombres, precios y unidades por color; «no» = no viene", () => {
     const ok = validarOpciones({ titulo: "Tamaño", opciones: [{ nombre: "Mini", precio: "4.990", colores: { rosa: "3", verde: "no", negro: "" } }] }, scrunchie);
     assert.ok(ok.ok);
-    if (ok.ok) assert.deepEqual(ok.opciones[0], { id: undefined, nombre: "Mini", precio: 4990, disponible: null, colores: { rosa: 3, verde: "no", negro: null } });
+    if (ok.ok) assert.deepEqual(ok.opciones[0], { id: undefined, nombre: "Mini", precio: 4990, disponible: null, colores: { rosa: 3, verde: "no", negro: null }, foto: null, fotosColores: {} });
     const mal = (opciones: unknown[]) => validarOpciones({ opciones }, scrunchie);
     assert.ok(!mal([{ nombre: "" }]).ok);
     assert.ok(!mal([{ nombre: "Mini" }, { nombre: "mini" }]).ok);
@@ -151,6 +151,62 @@ async function run() {
     assert.ok(!mal(Array.from({ length: 13 }, (_, i) => ({ nombre: `T${i}` }))).ok);
     const id = validarOpciones({ opciones: [{ id: "xl", nombre: "Extra grande" }, { id: "inventado", nombre: "Otro" }] }, scrunchie);
     assert.ok(id.ok && id.opciones[0].id === "xl" && id.opciones[1].id === undefined, "solo se conservan ids que ya existían");
+  });
+
+  await prueba("fotos por opción (v0.57): cuál se muestra según lo que se tocó", () => {
+    const o = { foto: "/media/xl.webp", fotosColores: { rosa: "/media/xl-rosa.webp" } };
+    const rosa = { id: "rosa", foto: "/media/rosa.webp" };
+    const verde = { id: "verde", foto: "/media/verde.webp" };
+    assert.equal(fotoDeOpcion(o, rosa, "color"), "/media/xl-rosa.webp", "la de ese color en esa opción manda");
+    assert.equal(fotoDeOpcion(o, rosa, "opcion"), "/media/xl-rosa.webp");
+    assert.equal(fotoDeOpcion(o, verde, "opcion"), "/media/xl.webp", "tocó el tamaño: la del tamaño");
+    assert.equal(fotoDeOpcion(o, verde, "color"), "/media/verde.webp", "tocó el color: la del color");
+    assert.equal(fotoDeOpcion(o, verde, null), "/media/verde.webp", "al abrir, como siempre");
+    assert.equal(fotoDeOpcion(o, undefined, null), "/media/xl.webp", "sin colores: la del tamaño");
+    assert.equal(fotoDeOpcion({}, { id: "x" }, "opcion"), undefined, "sin fotos: la del producto");
+    assert.equal(fotoDeOpcion(undefined, verde, null), "/media/verde.webp");
+  });
+
+  await prueba("fotos por opción: validación del catálogo, ficha y limpieza", () => {
+    const conFotos: ProductoCatalogo = {
+      ...scrunchie,
+      opciones: [{ id: "xl", nombre: "XL", foto: "/media/a.webp", fotosColores: { rosa: "/media/b.webp" } }],
+    };
+    assert.equal(problemaOpciones(conFotos), null);
+    assert.match(problemaOpciones({ ...scrunchie, opciones: [{ id: "a", nombre: "A", foto: "https://otro.cl/x.jpg" }] })!, /foto inválida/);
+    assert.match(problemaOpciones({ ...scrunchie, opciones: [{ id: "a", nombre: "A", foto: "/media/../x" }] })!, /foto inválida/);
+    assert.match(problemaOpciones({ ...scrunchie, opciones: [{ id: "a", nombre: "A", fotosColores: { dorado: "/media/x.webp" } }] })!, /foto inválida para "dorado"/);
+    assert.deepEqual(fotosDeOpciones(conFotos), ["/media/a.webp", "/media/b.webp"]);
+    const h = htmlOpciones(conFotos);
+    assert.match(h, /data-opcion-foto="\/media\/a.webp"/);
+    assert.match(h, /data-opcion-fotos="rosa=\/media\/b.webp"/);
+    // Una dirección rara nunca llega al atributo.
+    const raro = htmlOpciones({ ...scrunchie, opciones: [{ id: "a", nombre: "A", foto: '/media/x" onerror="a()', fotosColores: { rosa: "javascript:a()" } }] });
+    assert.doesNotMatch(raro, /onerror|javascript|data-opcion-foto/);
+    // Al quitar un color, su foto en la opción también se va.
+    const p: ProductoCatalogo = { ...conFotos, colores: scrunchie.colores!.filter((c) => c.id !== "rosa") };
+    limpiarOpcionesDeColores(p);
+    assert.equal(p.opciones![0].fotosColores, undefined);
+    assert.equal(p.opciones![0].foto, "/media/a.webp");
+  });
+
+  await prueba("fotos por opción en el panel: solo propias o recién subidas para este producto", () => {
+    const nueva = `/media/${prefijoFotoColor("scrunchie")}0123456789ab`;
+    const ajena = `/media/${prefijoFotoColor("otro")}0123456789ab`;
+    const ok = validarOpciones({ opciones: [{ nombre: "S", foto: nueva, fotosColores: { rosa: nueva, verde: "", dorado: nueva } }] }, scrunchie);
+    assert.ok(ok.ok);
+    if (ok.ok) {
+      assert.equal(ok.opciones[0].foto, nueva);
+      assert.deepEqual(ok.opciones[0].fotosColores, { rosa: nueva }, "vacías y colores inexistentes se ignoran");
+    }
+    assert.ok(!validarOpciones({ opciones: [{ nombre: "S", foto: ajena }] }, scrunchie).ok, "foto de otro producto");
+    assert.ok(!validarOpciones({ opciones: [{ nombre: "S", fotosColores: { rosa: "/media/cualquiera.webp" } }] }, scrunchie).ok);
+    // Un color que no viene en la opción no guarda foto.
+    const no = validarOpciones({ opciones: [{ nombre: "S", colores: { rosa: "no" }, fotosColores: { rosa: nueva } }] }, scrunchie);
+    assert.ok(no.ok && Object.keys(no.opciones[0].fotosColores).length === 0);
+    // Las que el producto ya tiene siguen sirviendo.
+    const guardado: ProductoCatalogo = { ...scrunchie, opciones: [{ id: "xl", nombre: "XL", foto: "/media/ya.webp" }] };
+    assert.ok(validarOpciones({ opciones: [{ id: "xl", nombre: "XL", foto: "/media/ya.webp" }] }, guardado).ok);
   });
 
   console.log(`\n${pasaron} pruebas pasaron.`);

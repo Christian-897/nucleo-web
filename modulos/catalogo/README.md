@@ -220,6 +220,17 @@ compra (`data-id`), marca los colores que no vienen en la opción
 `?opcion=&color=` en la dirección. Panel: Productos → Editar → **Tamaños u
 otras opciones** (`POST /api/admin/productos { accion: "opciones" }`).
 
+**Fotos por opción (v0.57).** Cada opción puede tener `foto` (se muestra al
+elegir esa opción) y `fotosColores` (id de color → foto de ese color en esa
+opción). Regla (`fotoDeOpcion`): foto del color en la opción → si lo último
+que se tocó fue la opción, la de la opción → la del color → la de la opción →
+la del producto. El borde las pone en `data-opcion-foto` y
+`data-opcion-fotos="color=/media/…|…"` (solo direcciones válidas). En el
+panel: botón **Foto** en cada opción y en cada color dentro de **Unidades y
+fotos por color**; se suben con el mismo prefijo que las fotos de colores y
+se borran al quitarlas, al quitar el color o al borrar el producto. No
+requiere cambios en el sitio.
+
 ### Subcategorías (v0.39)
 
 Cada categoría puede tener hasta `MAXIMO_SUBCATEGORIAS` (12) subcategorías

@@ -50,7 +50,7 @@ import { ID_VALIDO } from "./catalogo";
 import type { Catalogo, CategoriaCatalogo, ProductoCatalogo } from "./tipos";
 import { ID_VIDEO, miniaturaVideo } from "./video";
 import { type ColorProducto, idCompuesto, idConColor, imagenPrincipal, tieneColores } from "./colores";
-import { colorEnOpcion, precioDeOpcion, rangoDePrecios, tieneOpciones } from "./opciones";
+import { colorEnOpcion, fotoDeOpcion, precioDeOpcion, rangoDePrecios, rutaFotoValida, tieneOpciones } from "./opciones";
 import { type VistaLista, type VistaListas, obtenerVistaListas, vistaDeFiltro, VISTA_LISTAS_POR_DEFECTO } from "./vista-listas";
 import { AJUSTES_FICHA_POR_DEFECTO, type AjustesFicha, obtenerAjustesFicha } from "./ficha";
 import { resumenParaGoogle, textoPlano } from "./resumen";
@@ -159,7 +159,14 @@ export function htmlOpciones(p: ProductoCatalogo): string {
       const precio = precioDeOpcion(p, o);
       const colores = (o.colores ?? []).filter((c) => /^[a-z0-9-]+$/.test(c)).join(",");
       const extra = min < max ? `<span class="opciones__precio">${escaparTexto(formatearPrecio(precio))}</span>` : "";
-      return `<li><button type="button" class="opciones__boton" data-opcion="${o.id}" data-opcion-nombre="${nombre}" data-opcion-precio="${precio}" data-opcion-colores="${colores}" aria-pressed="${i === 0}"><span class="opciones__nombre">${nombre}</span>${extra}</button></li>`;
+      // Fotos (v0.57): solo direcciones válidas, así nada raro entra al atributo.
+      const foto = rutaFotoValida(o.foto) ? ` data-opcion-foto="${o.foto}"` : "";
+      const pares = Object.entries(o.fotosColores ?? {})
+        .filter(([c, f]) => /^[a-z0-9-]+$/.test(c) && rutaFotoValida(f))
+        .map(([c, f]) => `${c}=${f}`)
+        .join("|");
+      const fotos = pares ? ` data-opcion-fotos="${pares}"` : "";
+      return `<li><button type="button" class="opciones__boton" data-opcion="${o.id}" data-opcion-nombre="${nombre}" data-opcion-precio="${precio}" data-opcion-colores="${colores}"${foto}${fotos} aria-pressed="${i === 0}"><span class="opciones__nombre">${nombre}</span>${extra}</button></li>`;
     })
     .join("");
 }
@@ -697,7 +704,7 @@ export function crearFichaProducto(fuente: CatalogoODinamico, opciones: Opciones
       const tituloOp = p.tituloOpciones ?? "Tamaño";
       const precioInicial = precioDeOpcion(p, opcion0);
       const rango = rangoDePrecios(p);
-      const imagen = imagenSegura(primero?.foto ?? p.imagen, opciones.imagenPorDefecto);
+      const imagen = imagenSegura(fotoDeOpcion(opcion0, primero) ?? p.imagen, opciones.imagenPorDefecto);
       const imagenAbs = new URL(imagen, opciones.sitio.dominio).href;
       const galeria = fotosSeguras(p);
       // Google muestra unos 155 caracteres: sin emojis ni saltos, cortado en una palabra (v0.44).

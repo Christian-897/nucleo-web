@@ -86,7 +86,13 @@ export const GUIAS_AYUDA: Record<string, PasoGuia[]> = {
   "opciones-producto": [
     ...abrirEditor(),
     { clic: EDITAR, selector: "[data-opciones-agregar]", texto: "En **Tamaños u otras opciones**, toca **+ Agregar opción** y escribe su nombre (por ejemplo Mini) y, si cambia, su precio." },
-    { selector: "[data-opciones-lista]", texto: "Con **Unidades por color** escribes las unidades de cada tamaño en cada color, y desmarcas los colores en que no viene." },
+    { selector: "[data-opciones-lista]", texto: "Con **Unidades y fotos por color** escribes las unidades de cada tamaño en cada color, y desmarcas los colores en que no viene." },
+    { selector: GUARDAR, texto: "Toca **Guardar cambios**." },
+  ],
+  "fotos-opcion": [
+    ...abrirEditor(),
+    { clic: EDITAR, selector: "label:has([data-opcion-foto])", texto: "En **Tamaños u otras opciones**, toca **Foto** en el tamaño y elige su foto. Se muestra cuando el cliente elige ese tamaño." },
+    { selector: "[data-opciones-lista]", texto: "Para una foto de cada color en ese tamaño, toca **Unidades y fotos por color** y luego **Foto** en cada color. Las que no pongas usan la foto del color." },
     { selector: GUARDAR, texto: "Toca **Guardar cambios**." },
   ],
   "fotos-preparadas": [
