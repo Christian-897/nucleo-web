@@ -488,6 +488,14 @@ async function run() {
     const malo = await panel.contenido.onRequestPost({ env, request: req("/x", { cookie, cuerpo: { accion: "guardar", valores: { "inicio.titulo": "" } } }) });
     assert.equal(malo.status, 400);
     assert.ok((await json(malo)).errores["inicio.titulo"]);
+    // Tamaño y letra de un texto (v0.59).
+    assert.deepEqual(g.conFormato, ["inicio.titulo"], "ni colores ni fotos");
+    const conF = await json(await panel.contenido.onRequestPost({ env, request: req("/x", { cookie, cuerpo: { accion: "guardar", valores: {}, formatos: { "inicio.titulo": { t: "120", f: "lora" } } } }) }));
+    assert.deepEqual(conF.formatos, { "inicio.titulo": { t: "120", f: "lora" } });
+    assert.ok(conF.cambiados.includes("inicio.titulo"), "se marca como cambiado");
+    const malF = await panel.contenido.onRequestPost({ env, request: req("/x", { cookie, cuerpo: { accion: "guardar", valores: {}, formatos: { "inicio.titulo": { t: "999" } } } }) });
+    assert.equal(malF.status, 400);
+    assert.ok((await json(malF)).errores["inicio.titulo"]);
     // Una foto no se cambia por aquí (solo subiendo un archivo revisado).
     await panel.contenido.onRequestPost({ env, request: req("/x", { cookie, cuerpo: { accion: "guardar", valores: { "inicio.foto": "/img/otra.webp" } } }) });
     assert.equal((await sitio.obtener(env)).valores["inicio.foto"], "/img/a.webp");

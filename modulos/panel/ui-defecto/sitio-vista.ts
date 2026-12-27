@@ -5,7 +5,7 @@
  */
 import { enviar, obtener, reducirFoto, subirFotoContenido } from "../cliente";
 import { esColor, revisarContraste, type ParContraste } from "../../contenido/color";
-import type { Campo, Esquema, Valores } from "../../contenido/tipos";
+import type { Campo, Esquema, Formato, Formatos, Valores } from "../../contenido/tipos";
 import { leerModo, textoSegunModo } from "../modo";
 
 interface FuentePanel {
@@ -23,6 +23,11 @@ interface DatosSitio {
   valores: Valores;
   iniciales: Valores;
   cambiados: string[];
+  /** Tamaño y letra de textos puntuales (v0.59). */
+  formatos: Formatos;
+  conFormato: string[];
+  tamanos: string[];
+  maxLetras: number;
   fuentes: FuentePanel[];
   combinaciones: { id: string; nombre: string; titulo: string; texto: string; firma: string }[];
   contraste: ParContraste[];
@@ -50,6 +55,8 @@ export function crearVistaSitio(a: Ayudas) {
   let datos: DatosSitio | null = null;
   let grupoActual = "";
   let sucio = false;
+  /** Formatos elegidos en esta sección y sin guardar. */
+  let formatosNuevos: Formatos = {};
   const hojasCargadas = new Set<string>();
 
   /** Carga la hoja de una tipografía para la vista previa (misma dirección: lo permite la CSP del panel). */
@@ -129,6 +136,7 @@ export function crearVistaSitio(a: Ayudas) {
     const d = datos;
     const g = d.esquema.grupos.find((x) => x.id === grupoActual);
     sucio = false;
+    formatosNuevos = {};
     $("[data-sitio-titulo]").textContent = g?.titulo ?? "";
     $("[data-sitio-descripcion]").textContent = g?.descripcion ?? "";
     form().querySelector<HTMLElement>("[data-error]")!.textContent = "";
@@ -233,6 +241,60 @@ export function crearVistaSitio(a: Ayudas) {
           : [crear("li", "", "✓ Los textos se leen bien con estos colores.")])
       );
     }
+  }
+
+  /** Fila con A−, A+ y la letra de UN texto, con una muestra real. */
+  function formatoUI(c: Campo, control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): HTMLElement {
+    const d = datos!;
+    const actual = (): Formato => formatosNuevos[c.clave] ?? d.formatos[c.clave] ?? {};
+    const caja = crear("div", "pa-formato");
+    const fila = crear("div", "pa-formato__fila");
+    const boton = (texto: string, nombre: string, paso: number) => {
+      const b = crear("button", "pa-chip", texto);
+      b.type = "button";
+      b.setAttribute("aria-label", `${nombre}: ${c.etiqueta}`);
+      b.addEventListener("click", () => {
+        const t = d.tamanos[d.tamanos.indexOf(actual().t ?? "100") + paso];
+        if (t) anotar({ ...actual(), t });
+      });
+      return b;
+    };
+    const menos = boton("A−", "Achicar", -1);
+    const mas = boton("A+", "Agrandar", 1);
+    const medida = crear("output", "pa-formato__medida");
+    const letra = crear("select");
+    letra.setAttribute("aria-label", `Letra: ${c.etiqueta}`);
+    letra.append(new Option("Letra del sitio", ""));
+    // En un párrafo solo se ofrecen las que se leen bien en textos largos.
+    for (const f of d.fuentes.filter((x) => c.tipo !== "parrafo" || x.roles.includes("texto"))) letra.append(new Option(f.nombre, f.id));
+    letra.addEventListener("change", () => anotar({ ...actual(), f: letra.value }));
+    const muestra = crear("p", "pa-muestra-fuente");
+    muestra.setAttribute("aria-hidden", "true");
+    fila.append(menos, medida, mas, letra);
+    caja.append(fila, muestra);
+
+    function anotar(f: Formato) {
+      formatosNuevos[c.clave] = { ...(f.t && f.t !== "100" ? { t: f.t } : {}), ...(f.f ? { f: f.f } : {}) };
+      marcarSucio();
+      pintar();
+    }
+    function pintar() {
+      const f = actual();
+      const i = d.tamanos.indexOf(f.t ?? "100");
+      medida.textContent = `${f.t ?? "100"} %`;
+      menos.disabled = i <= 0;
+      mas.disabled = i >= d.tamanos.length - 1;
+      letra.value = f.f ?? "";
+      const elegida = f.f ? fuente(f.f) : undefined;
+      cargarFuente(elegida);
+      muestra.hidden = !f.t && !elegida;
+      muestra.textContent = control.value.split("\n")[0].slice(0, 80);
+      muestra.style.fontFamily = elegida?.familia ?? "";
+      muestra.style.fontSize = `${Number(f.t ?? "100") / 100}rem`;
+    }
+    control.addEventListener("input", pintar);
+    pintar();
+    return caja;
   }
 
   function campoUI(c: Campo): HTMLElement {
@@ -349,6 +411,7 @@ export function crearVistaSitio(a: Ayudas) {
       muestra.dataset.muestraDe = c.clave;
       caja.append(muestra);
     }
+    if (d.conFormato.includes(c.clave)) caja.append(formatoUI(c, control));
     if (c.ayuda) caja.append(crear("p", "pa-tenue pa-chico", c.ayuda));
     const error = crear("p", "pa-error");
     error.dataset.errorSitio = c.clave;
@@ -367,9 +430,10 @@ export function crearVistaSitio(a: Ayudas) {
     const valores: Valores = {};
     for (const el of f.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("[data-clave]")) valores[el.dataset.clave!] = el.value;
     await a.conBoton(f, async () => {
-      const r = await enviar<{ valores: Valores; cambiados: string[]; avisos: Aviso[]; errores?: Record<string, string> }>(`${API}/contenido`, {
+      const r = await enviar<{ valores: Valores; formatos: Formatos; cambiados: string[]; avisos: Aviso[]; errores?: Record<string, string> }>(`${API}/contenido`, {
         accion: "guardar",
         valores,
+        formatos: formatosNuevos,
       });
       if (a.siSeCerro(r.status)) return;
       if (!r.ok) {
@@ -382,6 +446,7 @@ export function crearVistaSitio(a: Ayudas) {
         return;
       }
       datos!.valores = r.datos.valores;
+      datos!.formatos = r.datos.formatos;
       datos!.cambiados = r.datos.cambiados;
       pintarGrupo();
       a.avisar(r.datos.avisos.length ? "Guardado, pero revisa los avisos de contraste." : "Guardado. El sitio se actualiza en unos segundos.");
@@ -392,10 +457,11 @@ export function crearVistaSitio(a: Ayudas) {
     if (!datos) return;
     const claves = camposDelGrupo().map((c) => c.clave);
     if (!confirm("¿Volver a lo original en esta sección? Se pierden los cambios que hiciste aquí.")) return;
-    const r = await enviar<{ valores: Valores; cambiados: string[] }>(`${API}/contenido`, { accion: "restablecer", claves });
+    const r = await enviar<{ valores: Valores; formatos: Formatos; cambiados: string[] }>(`${API}/contenido`, { accion: "restablecer", claves });
     if (a.siSeCerro(r.status)) return;
     if (!r.ok) return a.avisar(r.datos.message || "No se pudo restablecer.");
     datos.valores = r.datos.valores;
+    datos.formatos = r.datos.formatos;
     datos.cambiados = r.datos.cambiados;
     pintarGrupo();
     a.avisar("Listo, volvió lo original en esta sección.");

@@ -38,7 +38,19 @@ export interface Campo {
   mensajeDe?: string;
   /** Para mapa: acercamiento del mapa (3 a 20). Por defecto 16. */
   zoom?: number;
+  /**
+   * `false`: sin controles de tamaño y letra en el panel. Para textos que no
+   * se ven en la página (título y descripción para Google, `alt`…).
+   */
+  formato?: false;
 }
+
+/** Tamaño ("120" = 120 %) y letra (id de la lista) de un texto puntual. */
+export interface Formato {
+  t?: string;
+  f?: string;
+}
+export type Formatos = Record<string, Formato>;
 
 export interface Grupo {
   id: string;

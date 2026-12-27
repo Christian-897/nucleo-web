@@ -7,6 +7,8 @@ textos**), sin reconstruir el sitio:
   (contraste WCAG). El aviso no bloquea: se puede guardar igual.
 - **Tipografías**: de una lista elegida (`fuentes.ts`), con vista previa y
   combinaciones de un clic. Se sirven desde el propio sitio.
+- **Tamaño y letra de cada texto** (v0.59): bajo cada campo de texto hay
+  **A−**, **A+** (70 % a 150 %) y la lista de letras, con una muestra.
 - **Textos, enlaces de contacto y fotos**: los que el sitio declare en su
   esquema.
 - **Ubicación** (`tipo: "mapa"`): una dirección para el mapa de
@@ -78,11 +80,26 @@ ofrece toda la lista y una letra sin sus archivos se vería con la de respaldo.
 Las tipografías iniciales del sitio siguen viniendo en su CSS; si se elige
 otra, el borde agrega su hoja (`/fuentes/<id>/fuente.css`) y `/tema.css`.
 
+### Tamaño y letra de un texto puntual (v0.59)
+
+Funciona solo en cualquier elemento con `data-c`: **un sitio que ya monta el
+contenido no tiene que cambiar nada**, basta con actualizar el núcleo.
+
+- El borde pone `data-t="120"` y `data-f="lora"` en el elemento, y `/tema.css`
+  trae las reglas que se usan. El tamaño es `zoom`: multiplica la medida que el
+  diseño ya le dio a ese texto.
+- En un párrafo solo se ofrecen letras con rol `texto`. Máximo 3 letras
+  distintas en textos sueltos (`MAX_LETRAS_EXTRA`), para que no abra lento.
+- `formato: false` en un campo quita los controles. Úsalo en textos que no se
+  ven en la página: título y descripción para Google, `alt`, mensaje inicial
+  de WhatsApp.
+
 ## Cómo se guarda
 
 En KV (`contenido:valores`) se guardan **solo los valores cambiados**; al
 leer se mezclan con los del sitio. "Volver a lo original" borra los de esa
-sección. Las fotos subidas que dejan de usarse se borran.
+sección. Los tamaños y letras de textos puntuales van aparte, en
+`contenido:formatos`, y "Volver a lo original" también los borra. Las fotos subidas que dejan de usarse se borran.
 
 ## Límites
 

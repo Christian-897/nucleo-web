@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import type { AlmacenKV } from "../core/tipos";
 import {
+  CLAVE_FORMATOS,
   COMBINACIONES,
   contraste,
   crearContenidoEditable,
@@ -16,6 +17,7 @@ import {
   jsonLdFaq,
   jsonLdConRedes,
   oscurecer,
+  validarFormato,
   validarValor,
   type Campo,
   type Esquema,
@@ -209,6 +211,67 @@ async function run() {
 
   await prueba("un esquema inicial inválido avisa al construir el sitio", () => {
     assert.throws(() => crearContenidoEditable(ESQUEMA, { ...INICIALES, "colores.acento": "rojo" }));
+  });
+
+  console.log("Contenido — tamaño y letra de un texto:");
+
+  await prueba("solo listas cerradas: tamaño, letra, rol del párrafo y tipo de campo", () => {
+    assert.ok(validarFormato(campo("inicio.titulo"), { t: "120", f: "pacifico" }).ok);
+    const cien = validarFormato(campo("inicio.titulo"), { t: "100", f: "" });
+    assert.ok(cien.ok && Object.keys(cien.valor).length === 0, "100 % y sin letra = como el sitio");
+    for (const malo of [{ t: "999" }, { t: 120 }, { t: "1.2;}" }, { f: "Comic Sans" }, { f: 'x"]{}' }, null, [], "120"]) {
+      assert.ok(!validarFormato(campo("inicio.titulo"), malo).ok, JSON.stringify(malo));
+    }
+    assert.ok(!validarFormato(campo("inicio.parrafo"), { f: "pacifico" }).ok, "decorativa en un párrafo no");
+    assert.ok(validarFormato(campo("inicio.parrafo"), { f: "lora" }).ok);
+    for (const clave of ["colores.acento", "fuentes.titulo", "inicio.foto", "redes.instagram"]) assert.ok(!validarFormato(campo(clave), { t: "120" }).ok, clave);
+    assert.ok(!validarFormato({ ...campo("inicio.titulo"), formato: false }, { t: "120" }).ok, "formato: false lo apaga");
+    assert.ok(!validarFormato(undefined, { t: "120" }).ok);
+  });
+
+  await prueba("se guarda aparte, carga su letra y su regla, y cambia la versión del tema", async () => {
+    const { kv, datos } = kvMemoria();
+    const env = { REVIEWS_KV: kv };
+    const f = crearContenidoEditable(ESQUEMA, INICIALES, opciones);
+    const antes = (await f.obtener(env)).version;
+    assert.ok((await f.guardar(env, {}, { "inicio.titulo": { t: "120", f: "lora" }, "no.existe": { t: "120" } })).ok);
+    assert.deepEqual(JSON.parse(datos.get(CLAVE_FORMATOS)!), { "inicio.titulo": { t: "120", f: "lora" } });
+    assert.ok(!datos.has("contenido:valores"), "los valores no se tocan");
+    const e = await f.obtener(env);
+    assert.ok(e.editado && e.temaEditado && e.version !== antes);
+    assert.deepEqual(e.fuentesExtra, ["/fuentes/lora/fuente.css"]);
+    assert.match(f.css(e), /\[data-c\]\[data-t="120"\] \{ zoom: 1\.2; \}/);
+    assert.match(f.css(e), /\[data-c\]\[data-f="lora"\] \{ font-family: "Lora Variable"/);
+  });
+
+  await prueba("guardar textos no borra formatos; {} quita uno; restablecer los borra", async () => {
+    const { kv, datos } = kvMemoria();
+    const env = { REVIEWS_KV: kv };
+    const f = crearContenidoEditable(ESQUEMA, INICIALES, opciones);
+    await f.guardar(env, { "inicio.titulo": "Uno" }, { "inicio.titulo": { t: "150" }, "inicio.parrafo": { t: "90" } });
+    await f.guardar(env, { "inicio.titulo": "Dos" });
+    assert.equal((await f.obtener(env)).formatos["inicio.titulo"].t, "150");
+    await f.guardar(env, {}, { "inicio.parrafo": {} });
+    assert.deepEqual((await f.obtener(env)).formatos, { "inicio.titulo": { t: "150" } });
+    await f.restablecer(env, ["inicio.titulo"]);
+    assert.equal(datos.size, 0, "no queda nada guardado");
+    assert.equal((await f.obtener(env)).editado, false);
+  });
+
+  await prueba("máximo de letras, errores por campo y KV dañado", async () => {
+    const { kv, datos } = kvMemoria();
+    const env = { REVIEWS_KV: kv };
+    const f = crearContenidoEditable(ESQUEMA, INICIALES, opciones);
+    const muchas = await f.guardar(env, {}, { "inicio.titulo": { f: "lora" }, "inicio.parrafo": { f: "inter" }, "contacto.mensaje": { f: "jost" }, "faq.1.pregunta": { f: "cinzel" } });
+    assert.ok(!muchas.ok && /3 letras/.test(muchas.motivo ?? ""));
+    const malo = await f.guardar(env, { "inicio.titulo": "Bien" }, { "inicio.titulo": { t: "7" } });
+    assert.ok(!malo.ok && malo.errores?.["inicio.titulo"]);
+    assert.equal(datos.size, 0, "un error no guarda nada");
+    datos.set(CLAVE_FORMATOS, JSON.stringify({ "inicio.titulo": { f: "x{}" }, "inicio.parrafo": { t: "110" } }));
+    const e = await crearContenidoEditable(ESQUEMA, INICIALES, opciones).obtener({ REVIEWS_KV: { ...kv } });
+    assert.deepEqual(e.formatos, { "inicio.parrafo": { t: "110" } });
+    datos.set(CLAVE_FORMATOS, "{roto");
+    assert.deepEqual((await crearContenidoEditable(ESQUEMA, INICIALES, opciones).obtener({ REVIEWS_KV: { ...kv } })).formatos, {});
   });
 
   console.log("Contenido — borde:");

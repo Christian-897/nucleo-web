@@ -22,6 +22,9 @@
  * Colores y tipografías: si cambiaron, se agregan al final del <head> la
  * hoja de cada tipografía nueva y /tema.css?v=<versión> (las variables).
  *
+ * Tamaño y letra de un texto puntual (v0.59): el borde pone data-t / data-f en
+ * el elemento con data-c; las reglas vienen en /tema.css. El sitio no agrega nada.
+ *
  * Seguridad: el texto se inserta con `html: false` (se ve escrito, no se
  * ejecuta) y los atributos con setAttribute (se escapan). Imágenes y
  * enlaces vienen validados por tipo; las hojas del <head> salen de una
@@ -149,7 +152,11 @@ export function crearBordeContenido(fuente: FuenteContenido) {
       let r = new HTMLRewriter()
         .on("[data-c]", {
           element(el) {
-            const { campo, dato } = valor(el, "data-c");
+            const { clave, campo, dato } = valor(el, "data-c");
+            // Tamaño y letra de este texto (v0.59): valores de una lista cerrada.
+            const formato = estado.formatos[clave];
+            if (formato?.t) el.setAttribute("data-t", formato.t);
+            if (formato?.f) el.setAttribute("data-f", formato.f);
             if (campo && TEXTO.has(campo.tipo) && dato !== undefined) el.setInnerContent(dato, { html: false });
           },
         })

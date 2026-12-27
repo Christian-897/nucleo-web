@@ -2,15 +2,16 @@
  * DISEÑO Y TEXTOS DESDE EL PANEL (módulo contenido).
  *
  *   GET  /api/admin/contenido        esquema, valores, tipografías y avisos de contraste
- *   POST /api/admin/contenido        { accion: "guardar", valores: { clave: valor } }
+ *   POST /api/admin/contenido        { accion: "guardar", valores: { clave: valor }, formatos?: { clave: { t?, f? } } }
  *                                    { accion: "restablecer", claves?: string[] }
  *   POST /api/admin/contenido-foto   multipart: clave + archivo (campo de tipo imagen)
  *
  * Los colores se aceptan aunque tengan poco contraste ("libre con aviso"):
  * el aviso vuelve en la respuesta para que la pantalla lo muestre.
  */
-import type { FuenteContenido } from "../contenido/almacen";
+import type { EstadoContenido, FuenteContenido } from "../contenido/almacen";
 import { COMBINACIONES, cssDeFuente, FUENTES } from "../contenido/fuentes";
+import { admiteFormato, MAX_LETRAS_EXTRA, TAMANOS_TEXTO } from "../contenido/formato";
 import { MAXIMO_BYTES_FOTO, type ConfigPanel } from "./config";
 import { type Ctx, exigirSesion, jsonResponse, leerJson } from "./http";
 import { borrarFoto, direccionMediaValida, guardarFoto, medidasAceptables, tipoRealDeImagen } from "./imagenes";
@@ -18,6 +19,9 @@ import { borrarFoto, direccionMediaValida, guardarFoto, medidasAceptables, tipoR
 export function crearGestionContenido(fuente: FuenteContenido, config: ConfigPanel) {
   const campos = new Map(fuente.esquema.campos.map((c) => [c.clave, c]));
   const imagenes = fuente.esquema.campos.filter((c) => c.tipo === "imagen").map((c) => c.clave);
+
+  /** Claves que se salen de lo original, sea por el texto o por su tamaño o letra. */
+  const cambiados = (e: EstadoContenido) => [...new Set([...Object.keys(e.cambios), ...Object.keys(e.formatos)])];
 
   /** Fotos subidas que dejaron de usarse: se borran DESPUÉS de guardar. */
   async function borrarSobrantes(ctx: Ctx, antes: Record<string, string>) {
@@ -37,7 +41,11 @@ export function crearGestionContenido(fuente: FuenteContenido, config: ConfigPan
       esquema: fuente.esquema,
       valores: estado.valores,
       iniciales: fuente.iniciales,
-      cambiados: Object.keys(estado.cambios),
+      cambiados: cambiados(estado),
+      formatos: estado.formatos,
+      conFormato: fuente.esquema.campos.filter(admiteFormato).map((c) => c.clave),
+      tamanos: TAMANOS_TEXTO,
+      maxLetras: MAX_LETRAS_EXTRA,
       fuentes: FUENTES.map((f) => ({ id: f.id, nombre: f.nombre, familia: f.familia, roles: f.roles, css: cssDeFuente(f.id) })),
       combinaciones: COMBINACIONES,
       contraste: fuente.opciones.contraste ?? [],
@@ -57,10 +65,10 @@ export function crearGestionContenido(fuente: FuenteContenido, config: ConfigPan
       if (!entrada || typeof entrada !== "object" || Array.isArray(entrada)) return jsonResponse(400, { message: "Solicitud inválida." });
       // Las fotos se cambian solo por /contenido-foto (con su revisión de archivo).
       const sinFotos = Object.fromEntries(Object.entries(entrada as Record<string, unknown>).filter(([k]) => campos.get(k)?.tipo !== "imagen"));
-      const r = await fuente.guardar(ctx.env, sinFotos);
+      const r = await fuente.guardar(ctx.env, sinFotos, cuerpo.formatos);
       if (!r.ok) return jsonResponse(400, { message: r.motivo || "Revisa los campos marcados.", errores: r.errores ?? {} });
       const estado = await fuente.obtener(ctx.env);
-      return jsonResponse(200, { ok: true, valores: estado.valores, cambiados: Object.keys(estado.cambios), avisos: fuente.avisos(estado.valores) });
+      return jsonResponse(200, { ok: true, valores: estado.valores, formatos: estado.formatos, cambiados: cambiados(estado), avisos: fuente.avisos(estado.valores) });
     }
     if (cuerpo.accion === "restablecer") {
       const claves = Array.isArray(cuerpo.claves) ? cuerpo.claves.filter((k): k is string => typeof k === "string" && campos.has(k)) : undefined;
@@ -68,7 +76,7 @@ export function crearGestionContenido(fuente: FuenteContenido, config: ConfigPan
       if (!r.ok) return jsonResponse(500, { message: "No se pudo restablecer. Intenta de nuevo." });
       await borrarSobrantes(ctx, antes);
       const estado = await fuente.obtener(ctx.env);
-      return jsonResponse(200, { ok: true, valores: estado.valores, cambiados: Object.keys(estado.cambios), avisos: fuente.avisos(estado.valores) });
+      return jsonResponse(200, { ok: true, valores: estado.valores, formatos: estado.formatos, cambiados: cambiados(estado), avisos: fuente.avisos(estado.valores) });
     }
     return jsonResponse(400, { message: "Esa acción no existe." });
   }
