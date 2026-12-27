@@ -22,7 +22,7 @@
  * Colores y tipografías: si cambiaron, se agregan al final del <head> la
  * hoja de cada tipografía nueva y /tema.css?v=<versión> (las variables).
  *
- * Tamaño y letra de un texto puntual (v0.59): el borde pone data-t / data-f en
+ * Tamaño, grosor y letra de un texto puntual (v0.59): el borde pone data-t / data-g / data-f en
  * el elemento con data-c; las reglas vienen en /tema.css. El sitio no agrega nada.
  * Lo mismo con los Enter de un párrafo (v0.60): data-n.
  *
@@ -157,6 +157,7 @@ export function crearBordeContenido(fuente: FuenteContenido) {
             // Tamaño y letra de este texto (v0.59): valores de una lista cerrada.
             const formato = estado.formatos[clave];
             if (formato?.t) el.setAttribute("data-t", formato.t);
+            if (formato?.g) el.setAttribute("data-g", formato.g);
             if (formato?.f) el.setAttribute("data-f", formato.f);
             if (estado.conSaltos.has(clave)) el.setAttribute("data-n", "");
             if (campo && TEXTO.has(campo.tipo) && dato !== undefined) el.setInnerContent(dato, { html: false });

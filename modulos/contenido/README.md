@@ -7,8 +7,8 @@ textos**), sin reconstruir el sitio:
   (contraste WCAG). El aviso no bloquea: se puede guardar igual.
 - **Tipografías**: de una lista elegida (`fuentes.ts`), con vista previa y
   combinaciones de un clic. Se sirven desde el propio sitio.
-- **Tamaño y letra de cada texto** (v0.59): bajo cada campo de texto hay
-  **A−**, **A+** (70 % a 150 %) y la lista de letras, con una muestra.
+- **Tamaño, negrita y letra de cada texto** (v0.59 y v0.61): bajo cada campo de texto hay
+  **A−**, **A+** (70 % a 150 %), el grosor y la lista de letras, con una muestra.
 - **Cortes de línea** (v0.60): el Enter de un texto largo se respeta en
   pantallas anchas.
 - **Textos, enlaces de contacto y fotos**: los que el sitio declare en su
@@ -92,7 +92,7 @@ ofrece toda la lista y una letra sin sus archivos se vería con la de respaldo.
 Las tipografías iniciales del sitio siguen viniendo en su CSS; si se elige
 otra, el borde agrega su hoja (`/fuentes/<id>/fuente.css`) y `/tema.css`.
 
-### Tamaño y letra de un texto puntual (v0.59)
+### Tamaño, negrita y letra de un texto puntual (v0.59 y v0.61)
 
 Funciona solo en cualquier elemento con `data-c`: **un sitio que ya monta el
 contenido no tiene que cambiar nada**, basta con actualizar el núcleo.
@@ -100,6 +100,8 @@ contenido no tiene que cambiar nada**, basta con actualizar el núcleo.
 - El borde pone `data-t="120"` y `data-f="lora"` en el elemento, y `/tema.css`
   trae las reglas que se usan. El tamaño es `zoom`: multiplica la medida que el
   diseño ya le dio a ese texto.
+- La negrita es `data-g="700"` (y `400` para quitarla). Vale para el texto
+  completo, no para palabras sueltas.
 - En un párrafo solo se ofrecen letras con rol `texto`. Máximo 3 letras
   distintas en textos sueltos (`MAX_LETRAS_EXTRA`), para que no abra lento.
 - `formato: false` en un campo quita los controles. Úsalo en textos que no se

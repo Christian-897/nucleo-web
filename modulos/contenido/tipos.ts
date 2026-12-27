@@ -45,9 +45,10 @@ export interface Campo {
   formato?: false;
 }
 
-/** Tamaño ("120" = 120 %) y letra (id de la lista) de un texto puntual. */
+/** Tamaño ("120" = 120 %), grosor ("700" negrita, "400" sin negrita) y letra (id de la lista) de un texto puntual. */
 export interface Formato {
   t?: string;
+  g?: string;
   f?: string;
 }
 export type Formatos = Record<string, Formato>;

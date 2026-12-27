@@ -667,11 +667,11 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
   {
     id: "formato-texto",
     seccion: "sitio",
-    titulo: "Agrandar, achicar o cambiar la letra de un texto",
-    palabras: ["tamaño", "más grande", "más chico", "agrandar", "achicar", "letra", "tipografía", "fuente", "título"],
+    titulo: "Agrandar, poner en negrita o cambiar la letra de un texto",
+    palabras: ["negrita", "bold", "grosor", "destacar", "tamaño", "más grande", "más chico", "agrandar", "achicar", "letra", "tipografía", "fuente", "título"],
     requiere: '[data-tab="sitio"]:not([hidden])',
     contenido: [
-      { pasos: ["Ve a **Diseño y textos** y elige la sección.", "Bajo el texto, usa **A+** para agrandarlo y **A−** para achicarlo.", "En la lista de al lado elige otra letra, o **Letra del sitio** para que se vea como el resto.", "Toca **Guardar cambios**."] },
+      { pasos: ["Ve a **Diseño y textos** y elige la sección.", "Bajo el texto, usa **A+** para agrandarlo y **A−** para achicarlo.", "Donde dice **Grosor del sitio** elige **Negrita** para destacarlo.", "En la otra lista elige otra letra, o **Letra del sitio** para que se vea como el resto.", "Toca **Guardar cambios**."] },
       "Puedes usar hasta 3 letras distintas en textos sueltos. Para cambiar la letra de todo el sitio, usa **Tipografías**.",
     ],
   },

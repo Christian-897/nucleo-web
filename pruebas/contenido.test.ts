@@ -229,6 +229,23 @@ async function run() {
     assert.ok(!validarFormato(undefined, { t: "120" }).ok);
   });
 
+  await prueba("negrita (v0.61): solo de la lista, con su regla, y se puede quitar", async () => {
+    assert.deepEqual(validarFormato(campo("inicio.titulo"), { g: "700" }), { ok: true, valor: { g: "700" } });
+    for (const g of ["900", 700, "700;}", "bold", null]) assert.ok(!validarFormato(campo("inicio.titulo"), { g }).ok, String(g));
+    const { kv } = kvMemoria();
+    const env = { REVIEWS_KV: kv };
+    const f = crearContenidoEditable(ESQUEMA, INICIALES, opciones);
+    assert.ok((await f.guardar(env, {}, { "inicio.parrafo": { g: "700" } })).ok);
+    const e = await f.obtener(env);
+    assert.deepEqual(e.formatos, { "inicio.parrafo": { g: "700" } });
+    assert.ok(e.temaEditado);
+    assert.deepEqual(e.fuentesExtra, [], "no descarga nada extra");
+    assert.match(f.css(e), /\[data-c\]\[data-g="700"\] \{ font-weight: 700 !important; \}/);
+    assert.ok(!f.css(e).includes('data-g="400"'), "solo las reglas en uso");
+    await f.guardar(env, {}, { "inicio.parrafo": {} });
+    assert.equal((await f.obtener(env)).editado, false);
+  });
+
   await prueba("se guarda aparte, carga su letra y su regla, y cambia la versión del tema", async () => {
     const { kv, datos } = kvMemoria();
     const env = { REVIEWS_KV: kv };

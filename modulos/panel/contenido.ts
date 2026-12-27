@@ -2,7 +2,7 @@
  * DISEÑO Y TEXTOS DESDE EL PANEL (módulo contenido).
  *
  *   GET  /api/admin/contenido        esquema, valores, tipografías y avisos de contraste
- *   POST /api/admin/contenido        { accion: "guardar", valores: { clave: valor }, formatos?: { clave: { t?, f? } } }
+ *   POST /api/admin/contenido        { accion: "guardar", valores: { clave: valor }, formatos?: { clave: { t?, g?, f? } } }
  *                                    { accion: "restablecer", claves?: string[] }
  *   POST /api/admin/contenido-foto   multipart: clave + archivo (campo de tipo imagen)
  *
@@ -11,7 +11,7 @@
  */
 import type { EstadoContenido, FuenteContenido } from "../contenido/almacen";
 import { COMBINACIONES, cssDeFuente, FUENTES } from "../contenido/fuentes";
-import { admiteFormato, MAX_LETRAS_EXTRA, TAMANOS_TEXTO } from "../contenido/formato";
+import { admiteFormato, GROSORES_TEXTO, MAX_LETRAS_EXTRA, TAMANOS_TEXTO } from "../contenido/formato";
 import { MAXIMO_BYTES_FOTO, type ConfigPanel } from "./config";
 import { type Ctx, exigirSesion, jsonResponse, leerJson } from "./http";
 import { borrarFoto, direccionMediaValida, guardarFoto, medidasAceptables, tipoRealDeImagen } from "./imagenes";
@@ -45,6 +45,7 @@ export function crearGestionContenido(fuente: FuenteContenido, config: ConfigPan
       formatos: estado.formatos,
       conFormato: fuente.esquema.campos.filter(admiteFormato).map((c) => c.clave),
       tamanos: TAMANOS_TEXTO,
+      grosores: GROSORES_TEXTO,
       maxLetras: MAX_LETRAS_EXTRA,
       fuentes: FUENTES.map((f) => ({ id: f.id, nombre: f.nombre, familia: f.familia, roles: f.roles, css: cssDeFuente(f.id) })),
       combinaciones: COMBINACIONES,

@@ -1,13 +1,13 @@
 /**
- * TAMAÑO Y LETRA DE UN TEXTO PUNTUAL (v0.59).
+ * TAMAÑO, GROSOR Y LETRA DE UN TEXTO PUNTUAL (v0.59; grosor desde v0.61).
  *
  * Los campos `fuente` y las variables del tema deciden la letra general del
  * sitio. Esto permite salirse de esa regla en UN texto: agrandarlo,
- * achicarlo o darle otra letra de la lista.
+ * achicarlo, ponerlo en negrita o darle otra letra de la lista.
  *
- * Se guardan solo nombres de dos listas cerradas ("120", "lora"), nunca una
+ * Se guardan solo nombres de listas cerradas ("120", "700", "lora"), nunca una
  * medida ni un estilo escrito por alguien. El borde pone los atributos
- * data-t y data-f en el elemento [data-c], y /tema.css trae las reglas que
+ * data-t, data-g y data-f en el elemento [data-c], y /tema.css trae las reglas que
  * los activan (solo las que se usan).
  *
  * El tamaño usa `zoom` y no `font-size` porque multiplica la medida que el
@@ -18,6 +18,12 @@ import type { Campo, Esquema, Formato, Formatos, TipoCampo, Valores } from "./ti
 
 /** Porcentajes disponibles. "100" es el tamaño del sitio y no se guarda. */
 export const TAMANOS_TEXTO = ["70", "80", "90", "100", "110", "120", "130", "140", "150"];
+
+/** Grosores que se ofrecen, además del que trae el diseño. */
+export const GROSORES_TEXTO = [
+  { id: "700", nombre: "Negrita" },
+  { id: "400", nombre: "Sin negrita" },
+];
 
 /** Letras distintas que se pueden sumar así: cada una es otra descarga para el visitante. */
 export const MAX_LETRAS_EXTRA = 3;
@@ -35,11 +41,15 @@ export type ResultadoFormato = { ok: true; valor: Formato } | { ok: false; error
 export function validarFormato(campo: Campo | undefined, entrada: unknown): ResultadoFormato {
   if (!admiteFormato(campo)) return { ok: false, error: "A ese texto no se le puede cambiar el tamaño ni la letra." };
   if (!entrada || typeof entrada !== "object" || Array.isArray(entrada)) return { ok: false, error: "Valor inválido." };
-  const { t, f } = entrada as Record<string, unknown>;
+  const { t, g, f } = entrada as Record<string, unknown>;
   const valor: Formato = {};
   if (t !== undefined && t !== "" && t !== "100") {
     if (typeof t !== "string" || !TAMANOS_TEXTO.includes(t)) return { ok: false, error: "Ese tamaño no existe." };
     valor.t = t;
+  }
+  if (g !== undefined && g !== "") {
+    if (typeof g !== "string" || !GROSORES_TEXTO.some((x) => x.id === g)) return { ok: false, error: "Ese grosor no existe." };
+    valor.g = g;
   }
   if (f !== undefined && f !== "") {
     const fuente = typeof f === "string" ? fuentePorId(f) : undefined;
@@ -74,7 +84,7 @@ export function aplicarFormatos(
     if (!porClave.has(clave)) continue;
     const r = validarFormato(porClave.get(clave), v);
     if (!r.ok) errores[clave] = r.error;
-    else if (r.valor.t || r.valor.f) formatos[clave] = r.valor;
+    else if (r.valor.t || r.valor.g || r.valor.f) formatos[clave] = r.valor;
     else delete formatos[clave];
   }
   return { formatos, errores };
@@ -84,9 +94,12 @@ export function aplicarFormatos(
 export function cssFormatos(formatos: Formatos): string {
   const tamanos = [...new Set(Object.values(formatos).flatMap((x) => (x.t && TAMANOS_TEXTO.includes(x.t) ? [x.t] : [])))].sort();
   const reglas = tamanos.map((t) => `[data-c][data-t="${t}"] { zoom: ${Number(t) / 100}; }`);
+  for (const { id } of GROSORES_TEXTO) {
+    if (Object.values(formatos).some((x) => x.g === id)) reglas.push(`[data-c][data-g="${id}"] { font-weight: ${id} !important; }`);
+  }
   for (const id of letrasDeFormatos(formatos).sort()) {
     const f = fuentePorId(id);
-    // !important: el diseño de cada sitio puede fijar la letra con más fuerza.
+    // !important (también en el grosor): el diseño de cada sitio puede fijarla con más fuerza.
     if (f) reglas.push(`[data-c][data-f="${f.id}"] { font-family: ${f.familia} !important; }`);
   }
   return reglas.length ? `${reglas.join("\n")}\n` : "";

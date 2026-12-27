@@ -27,6 +27,7 @@ interface DatosSitio {
   formatos: Formatos;
   conFormato: string[];
   tamanos: string[];
+  grosores: { id: string; nombre: string }[];
   maxLetras: number;
   fuentes: FuentePanel[];
   combinaciones: { id: string; nombre: string; titulo: string; texto: string; firma: string }[];
@@ -243,7 +244,7 @@ export function crearVistaSitio(a: Ayudas) {
     }
   }
 
-  /** Fila con A−, A+ y la letra de UN texto, con una muestra real. */
+  /** Fila con A−, A+, el grosor y la letra de UN texto, con una muestra real. */
   function formatoUI(c: Campo, control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): HTMLElement {
     const d = datos!;
     const actual = (): Formato => formatosNuevos[c.clave] ?? d.formatos[c.clave] ?? {};
@@ -262,6 +263,10 @@ export function crearVistaSitio(a: Ayudas) {
     const menos = boton("A−", "Achicar", -1);
     const mas = boton("A+", "Agrandar", 1);
     const medida = crear("output", "pa-formato__medida");
+    const grosor = crear("select");
+    grosor.setAttribute("aria-label", `Negrita: ${c.etiqueta}`);
+    grosor.append(new Option("Grosor del sitio", ""), ...d.grosores.map((g) => new Option(g.nombre, g.id)));
+    grosor.addEventListener("change", () => anotar({ ...actual(), g: grosor.value }));
     const letra = crear("select");
     letra.setAttribute("aria-label", `Letra: ${c.etiqueta}`);
     letra.append(new Option("Letra del sitio", ""));
@@ -270,11 +275,11 @@ export function crearVistaSitio(a: Ayudas) {
     letra.addEventListener("change", () => anotar({ ...actual(), f: letra.value }));
     const muestra = crear("p", "pa-muestra-fuente");
     muestra.setAttribute("aria-hidden", "true");
-    fila.append(menos, medida, mas, letra);
+    fila.append(menos, medida, mas, grosor, letra);
     caja.append(fila, muestra);
 
     function anotar(f: Formato) {
-      formatosNuevos[c.clave] = { ...(f.t && f.t !== "100" ? { t: f.t } : {}), ...(f.f ? { f: f.f } : {}) };
+      formatosNuevos[c.clave] = { ...(f.t && f.t !== "100" ? { t: f.t } : {}), ...(f.g ? { g: f.g } : {}), ...(f.f ? { f: f.f } : {}) };
       marcarSucio();
       pintar();
     }
@@ -284,11 +289,13 @@ export function crearVistaSitio(a: Ayudas) {
       medida.textContent = `${f.t ?? "100"} %`;
       menos.disabled = i <= 0;
       mas.disabled = i >= d.tamanos.length - 1;
+      grosor.value = f.g ?? "";
       letra.value = f.f ?? "";
       const elegida = f.f ? fuente(f.f) : undefined;
       cargarFuente(elegida);
-      muestra.hidden = !f.t && !elegida;
+      muestra.hidden = !f.t && !f.g && !elegida;
       muestra.textContent = control.value.split("\n")[0].slice(0, 80);
+      muestra.style.fontWeight = f.g ?? "";
       muestra.style.fontFamily = elegida?.familia ?? "";
       muestra.style.fontSize = `${Number(f.t ?? "100") / 100}rem`;
     }

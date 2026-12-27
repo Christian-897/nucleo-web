@@ -5,7 +5,11 @@ de trabajo acordadas. Pensada para leerla al comienzo de cada chat nuevo.
 
 ## Reglas de trabajo
 
-0. **Todo va en módulos.** La lógica se hace primero en el núcleo (con pruebas y
+0. **Toda función nueva va primero al núcleo y después al sitio.** Sin
+   excepción, aunque se pida mirando un sitio: primero se hace aquí, se sube y
+   se crea el release; recién entonces se entrega el zip del sitio. Si el sitio
+   no usa el núcleo (como Muebles Crea), igual se agrega primero aquí.
+0b. **Todo va en módulos.** La lógica se hace primero en el núcleo (con pruebas y
    README) y después se monta en el sitio. El sitio solo tiene diseño, datos y
    configuración; cada archivo de `functions/` es una línea que importa del
    núcleo.
