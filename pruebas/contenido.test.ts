@@ -274,6 +274,27 @@ async function run() {
     assert.deepEqual((await crearContenidoEditable(ESQUEMA, INICIALES, opciones).obtener({ REVIEWS_KV: { ...kv } })).formatos, {});
   });
 
+  console.log("Contenido — cortes de línea (v0.60):");
+
+  await prueba("un párrafo con Enter activa su regla; sin Enter o en un título, no", async () => {
+    const { kv } = kvMemoria();
+    const env = { REVIEWS_KV: kv };
+    const f = crearContenidoEditable(ESQUEMA, INICIALES, opciones);
+    await f.guardar(env, { "inicio.parrafo": "Sin cortes", "inicio.titulo": "Uno\ndos" });
+    let e = await f.obtener(env);
+    assert.equal(e.conSaltos.size, 0);
+    assert.equal(e.temaEditado, false, "no se carga una hoja de más");
+    assert.ok(!f.css(e).includes("data-n"));
+    const antes = e.version;
+    await f.guardar(env, { "inicio.parrafo": "Uno\r\ndos" });
+    e = await f.obtener(env);
+    assert.deepEqual([...e.conSaltos], ["inicio.parrafo"]);
+    assert.ok(e.temaEditado && e.version !== antes);
+    assert.match(f.css(e), /min-width: 640px\) \{ \[data-c\]\[data-n\] \{ white-space: pre-line; \}/);
+    await f.restablecer(env, ["inicio.parrafo"]);
+    assert.equal((await f.obtener(env)).conSaltos.size, 0);
+  });
+
   console.log("Contenido — borde:");
 
   await prueba("enlaces: WhatsApp con su mensaje, Instagram tal cual; vacío = sin enlace", () => {

@@ -12,7 +12,7 @@ export * from "./tipos";
 export * from "./fuentes";
 export * from "./color";
 export { imagenValida, limpiarTexto, validarValor, validarCambios } from "./validar";
-export { admiteFormato, aplicarFormatos, cssFormatos, letrasDeFormatos, validarFormato, MAX_LETRAS_EXTRA, TAMANOS_TEXTO } from "./formato";
+export { admiteFormato, aplicarFormatos, clavesConSaltos, CSS_SALTOS, cssFormatos, letrasDeFormatos, validarFormato, MAX_LETRAS_EXTRA, TAMANOS_TEXTO } from "./formato";
 export { variablesTema, cssTema } from "./tema";
 export { crearContenidoEditable, huella, CLAVE_CONTENIDO, CLAVE_FORMATOS, type FuenteContenido, type EstadoContenido, type OpcionesContenido } from "./almacen";
 export { crearBordeContenido, crearTemaCss, hrefDe, jsonLdFaq, jsonLdConRedes, enlacesTema } from "./borde";

@@ -12,7 +12,7 @@ import type { EnvBase } from "../../core/tipos";
 import { cssTema, variablesTema } from "./tema";
 import { revisarContraste, type ParContraste } from "./color";
 import { cssDeFuente, fuentePorId } from "./fuentes";
-import { aplicarFormatos, cssFormatos, letrasDeFormatos, MAX_LETRAS_EXTRA } from "./formato";
+import { aplicarFormatos, clavesConSaltos, CSS_SALTOS, cssFormatos, letrasDeFormatos, MAX_LETRAS_EXTRA } from "./formato";
 import type { Esquema, Formatos, Valores } from "./tipos";
 import { validarCambios } from "./validar";
 
@@ -34,8 +34,10 @@ export interface EstadoContenido {
   cambios: Valores;
   /** Tamaño y letra de textos puntuales (solo los que se salen del diseño). */
   formatos: Formatos;
+  /** Párrafos editados con Enter: en pantallas anchas se respetan los cortes (v0.60). */
+  conSaltos: Set<string>;
   editado: boolean;
-  /** ¿Cambió algún color, tipografía o formato? (Solo entonces el sitio carga el tema.) */
+  /** ¿Cambió algún color, tipografía o formato, o hay cortes de línea? (Solo entonces el sitio carga el tema.) */
   temaEditado: boolean;
   /** Huella corta del tema (para que el navegador no use uno viejo). */
   version: string;
@@ -85,7 +87,8 @@ export function crearContenidoEditable(esquema: Esquema, iniciales: Valores, opc
     for (const [k, v] of Object.entries(cambios)) if (claves.has(k) && typeof v === "string" && v !== iniciales[k]) limpios[k] = v;
     const tema = Object.keys(limpios).filter((k) => deTema.has(k)).sort().map((k) => [k, limpios[k]]);
     const valores = { ...iniciales, ...limpios };
-    const cssF = cssFormatos(formatos);
+    const conSaltos = clavesConSaltos(esquema, limpios);
+    const cssF = cssFormatos(formatos) + (conSaltos.size ? CSS_SALTOS : "");
     const fuentesExtra = [
       ...new Set(
         camposFuente
@@ -100,6 +103,7 @@ export function crearContenidoEditable(esquema: Esquema, iniciales: Valores, opc
       valores,
       cambios: limpios,
       formatos,
+      conSaltos,
       editado: Object.keys(limpios).length > 0 || cssF !== "",
       temaEditado: tema.length > 0 || cssF !== "",
       version: huella(JSON.stringify(tema) + cssF),
@@ -190,7 +194,7 @@ export function crearContenidoEditable(esquema: Esquema, iniciales: Valores, opc
       return { ok: true, anteriores };
     },
     css(estado) {
-      return cssTema(variablesTema(esquema, estado.valores, opciones.derivar)) + cssFormatos(estado.formatos);
+      return cssTema(variablesTema(esquema, estado.valores, opciones.derivar)) + cssFormatos(estado.formatos) + (estado.conSaltos.size ? CSS_SALTOS : "");
     },
     avisos(valores) {
       // Los pares pueden nombrar un campo ("colores.acento") o un derivado ("--c-acento-oscuro").

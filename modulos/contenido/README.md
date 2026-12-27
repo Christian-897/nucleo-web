@@ -9,6 +9,8 @@ textos**), sin reconstruir el sitio:
   combinaciones de un clic. Se sirven desde el propio sitio.
 - **Tamaño y letra de cada texto** (v0.59): bajo cada campo de texto hay
   **A−**, **A+** (70 % a 150 %) y la lista de letras, con una muestra.
+- **Cortes de línea** (v0.60): el Enter de un texto largo se respeta en
+  pantallas anchas.
 - **Textos, enlaces de contacto y fotos**: los que el sitio declare en su
   esquema.
 - **Ubicación** (`tipo: "mapa"`): una dirección para el mapa de
@@ -59,7 +61,17 @@ export const temaCss = crearTemaCss(fuenteContenido);
 | `data-c-faq="faq"` | en el `<script type="application/ld+json">` de preguntas frecuentes |
 | `data-c-redes=""` | en el `<script type="application/ld+json">` del negocio: pone en `sameAs` las redes cargadas en el panel (vacío = todos los campos `url` con `red`; o una lista de claves). Así Google une el sitio con sus redes |
 
-Para párrafos con saltos de línea, el sitio pone `white-space: pre-line`.
+### Cortes de línea en los párrafos (v0.60)
+
+Si alguien presiona **Enter** en un campo `parrafo`, el borde pone `data-n` en
+el elemento y `/tema.css` respeta el corte desde 640 px de ancho. En el celular
+el texto se acomoda solo. El sitio no agrega nada.
+
+- Para respetarlos también en el celular (por ejemplo, varios párrafos en un
+  mismo campo), el sitio pone `white-space: pre-line` en ese texto.
+- El ancho del recuadro lo decide el sitio: el panel no puede pasarlo. No lo
+  dejes angosto en los textos editables. Lo que funciona: un `max-width`
+  holgado (33em o más) con `text-wrap: balance`, que reparte parejo las líneas.
 
 ### Tipografías
 

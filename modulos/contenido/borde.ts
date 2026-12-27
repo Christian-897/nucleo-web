@@ -24,6 +24,7 @@
  *
  * Tamaño y letra de un texto puntual (v0.59): el borde pone data-t / data-f en
  * el elemento con data-c; las reglas vienen en /tema.css. El sitio no agrega nada.
+ * Lo mismo con los Enter de un párrafo (v0.60): data-n.
  *
  * Seguridad: el texto se inserta con `html: false` (se ve escrito, no se
  * ejecuta) y los atributos con setAttribute (se escapan). Imágenes y
@@ -157,6 +158,7 @@ export function crearBordeContenido(fuente: FuenteContenido) {
             const formato = estado.formatos[clave];
             if (formato?.t) el.setAttribute("data-t", formato.t);
             if (formato?.f) el.setAttribute("data-f", formato.f);
+            if (estado.conSaltos.has(clave)) el.setAttribute("data-n", "");
             if (campo && TEXTO.has(campo.tipo) && dato !== undefined) el.setInnerContent(dato, { html: false });
           },
         })

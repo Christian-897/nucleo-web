@@ -412,6 +412,7 @@ export function crearVistaSitio(a: Ayudas) {
       caja.append(muestra);
     }
     if (d.conFormato.includes(c.clave)) caja.append(formatoUI(c, control));
+    if (c.tipo === "parrafo" && c.formato !== false) caja.append(crear("p", "pa-tenue pa-chico", "Para cortar la línea donde quieras, presiona Enter."));
     if (c.ayuda) caja.append(crear("p", "pa-tenue pa-chico", c.ayuda));
     const error = crear("p", "pa-error");
     error.dataset.errorSitio = c.clave;

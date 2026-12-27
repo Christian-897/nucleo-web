@@ -14,7 +14,7 @@
  * texto ya tiene, sin que el núcleo conozca el diseño del sitio.
  */
 import { fuentePorId } from "./fuentes";
-import type { Campo, Esquema, Formato, Formatos, TipoCampo } from "./tipos";
+import type { Campo, Esquema, Formato, Formatos, TipoCampo, Valores } from "./tipos";
 
 /** Porcentajes disponibles. "100" es el tamaño del sitio y no se guarda. */
 export const TAMANOS_TEXTO = ["70", "80", "90", "100", "110", "120", "130", "140", "150"];
@@ -91,3 +91,19 @@ export function cssFormatos(formatos: Formatos): string {
   }
   return reglas.length ? `${reglas.join("\n")}\n` : "";
 }
+
+/**
+ * SALTOS DE LÍNEA (v0.60): claves de los párrafos editados que llevan Enter.
+ * El borde les pone data-n y /tema.css trae la regla. Solo los editados: el
+ * texto que trae el sitio de fábrica se queda como lo dibujó el diseño.
+ */
+export function clavesConSaltos(esquema: Esquema, cambios: Valores): Set<string> {
+  return new Set(esquema.campos.filter((c) => c.tipo === "parrafo" && cambios[c.clave]?.includes("\n")).map((c) => c.clave));
+}
+
+/**
+ * En el celular no se aplica: la línea es más corta y el corte caería en
+ * cualquier parte. Un sitio que quiera respetarlos también ahí le pone
+ * `white-space: pre-line` a ese texto en su propio CSS.
+ */
+export const CSS_SALTOS = "@media (min-width: 640px) { [data-c][data-n] { white-space: pre-line; } }\n";

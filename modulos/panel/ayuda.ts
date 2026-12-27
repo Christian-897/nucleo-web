@@ -676,6 +676,17 @@ export const TEMAS_AYUDA: TemaAyuda[] = [
     ],
   },
   {
+    id: "cortar-linea",
+    seccion: "sitio",
+    titulo: "Cortar la línea de un texto donde yo quiera",
+    palabras: ["enter", "salto de línea", "dos líneas", "renglón", "cortar", "bajar", "párrafo", "separar"],
+    requiere: '[data-tab="sitio"]:not([hidden])',
+    contenido: [
+      { pasos: ["Ve a **Diseño y textos** y elige la sección.", "En un texto largo, pon el cursor donde quieras cortar y presiona **Enter**.", "Toca **Guardar cambios**."] },
+      "En el celular el texto se acomoda solo, porque la línea es más corta. Para quitar un corte, bórralo y vuelve a guardar.",
+    ],
+  },
+  {
     id: "contacto-redes",
     seccion: "sitio",
     titulo: "Cambiar el WhatsApp, el correo o las redes sociales",
